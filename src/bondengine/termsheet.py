@@ -11,7 +11,7 @@ import math
 from dataclasses import dataclass, fields, replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Any
 
 from .calendars import BusinessDayConvention, get_calendar
@@ -21,7 +21,7 @@ from .errors import ValidationError
 VALID_FREQUENCIES = (0, 1, 2, 4, 12)  # 0 = zero coupon
 
 
-class CouponBasis(str, Enum):
+class CouponBasis(StrEnum):
     """How a period's coupon amount is computed.
 
     PERIODIC: rate / frequency for every regular period (ICMA, 30/360 bonds); irregular
@@ -33,14 +33,14 @@ class CouponBasis(str, Enum):
     ACCRUAL = "ACCRUAL"
 
 
-class YieldConvention(str, Enum):
+class YieldConvention(StrEnum):
     PERIODIC = "PERIODIC"  # street / ICMA: (1 + y/m)^-(periods), time in coupon periods
     ANNUAL_ACT365 = "ANNUAL_ACT365"  # XIRR: (1 + y)^-(days/365) to each actual payment date
     CONTINUOUS = "CONTINUOUS"  # exp(-y t), t = days/365
     SIMPLE = "SIMPLE"  # 1 / (1 + y t), t by the bond's day count (money market)
 
 
-class Stub(str, Enum):
+class Stub(StrEnum):
     SHORT_FIRST = "SHORT_FIRST"
     LONG_FIRST = "LONG_FIRST"
 

@@ -17,12 +17,12 @@ import statistics
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from enum import Enum
+from enum import StrEnum
 
 from .errors import MarketDataError
 
 
-class Rejection(str, Enum):
+class Rejection(StrEnum):
     UNKNOWN_BOND = "UNKNOWN_BOND"
     INVALID_PRICE = "INVALID_PRICE"
     FUTURE_TIMESTAMP = "FUTURE_TIMESTAMP"
@@ -105,7 +105,8 @@ def validate_quotes(
             reject(q, Rejection.INVALID_PRICE, f"bid={q.bid} ask={q.ask}")
             continue
         if q.timestamp > as_of:
-            reject(q, Rejection.FUTURE_TIMESTAMP, f"{q.timestamp.isoformat()} > {as_of.isoformat()}")
+            reject(q, Rejection.FUTURE_TIMESTAMP,
+                   f"{q.timestamp.isoformat()} > {as_of.isoformat()}")
             continue
         if as_of - q.timestamp > check.max_age:
             reject(q, Rejection.STALE, f"age {as_of - q.timestamp} > {check.max_age}")

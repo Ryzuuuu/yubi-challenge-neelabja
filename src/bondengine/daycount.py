@@ -9,14 +9,14 @@ at the point where they discount.
 from __future__ import annotations
 
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 from fractions import Fraction
 
 from .dates import contains_feb29, is_leap_year, is_month_end, one_year_before
 from .errors import ValidationError
 
 
-class DayCount(str, Enum):
+class DayCount(StrEnum):
     THIRTY_360_US = "30/360_US"  # SIA / NASD, Excel basis 0
     THIRTY_E_360 = "30E/360"  # Eurobond basis, Excel basis 4
     THIRTY_E_360_ISDA = "30E/360_ISDA"
@@ -51,7 +51,9 @@ def _is_last_of_feb(d: date) -> bool:
     return d.month == 2 and is_month_end(d)
 
 
-def _days_30_360(y1: int, m1: int, d1: int, y2: int, m2: int, d2: int) -> int:
+def _days_30_360(  # noqa: PLR0917 - the textbook formula's six terms
+    y1: int, m1: int, d1: int, y2: int, m2: int, d2: int
+) -> int:
     return 360 * (y2 - y1) + 30 * (m2 - m1) + (d2 - d1)
 
 

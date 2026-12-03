@@ -11,7 +11,7 @@ import json
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 
 from .errors import ValidationError
@@ -20,7 +20,7 @@ MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY = range(7)
 _MAX_ROLL_DAYS = 31  # a month with no business day means the calendar data is broken
 
 
-class BusinessDayConvention(str, Enum):
+class BusinessDayConvention(StrEnum):
     UNADJUSTED = "UNADJUSTED"
     FOLLOWING = "FOLLOWING"
     MODIFIED_FOLLOWING = "MODIFIED_FOLLOWING"
