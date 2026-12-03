@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: lint, types, tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install hash-locked dependencies
+        run: python -m pip install --require-hashes --no-deps -r requirements-dev.lock
+      - name: Lint
+        run: make lint
+      - name: Type-check (mypy --strict)
+        run: make typecheck
+      - name: Tests with coverage
+        run: make test
+
+  docker:
+    name: one-command run in Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: make run (cold build + full pipeline), must finish within 180 s
+        run: |
+          start=$(date +%s)
+          timeout 180 make run
+          echo "make run took $(( $(date +%s) - start )) s"
+      - name: Outputs exist and every invariant held
+        run: |
+          for f in summary.json valuations.csv cashflows.csv curve.csv quotes_rejected.csv; do
+            test -s "out/$f" || { echo "missing out/$f"; exit 1; }
+          done
+          jq -e '.invariants.violations == []' out/summary.json
+      - name: Second run reproduces the same output digest
+        run: |
+          mkdir -p out2
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out2:/app/out" bondengine
+          a=$(jq -r .output_digest_sha256 out/summary.json)
+          b=$(jq -r .output_digest_sha256 out2/summary.json)
+          echo "digest $a / $b"
+          test "$a" = "$b"
+      - name: Test suite inside the pinned image
+        run: make docker-test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sample-run-output
+          path: out/
