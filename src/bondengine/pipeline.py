@@ -22,6 +22,7 @@ import statistics
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,7 @@ import numpy as np
 from . import bench
 from .batch import compile_book, price_batch, yield_batch
 from .calendars import HolidayCalendar, register_calendar
-from .curve import ZeroCurve, bootstrap, price_on_curve, z_spread
+from .curve import ParInstrument, ZeroCurve, bootstrap, price_on_curve, z_spread
 from .demand import cumulative_demand, discrete_cutoff, fit_constant_elasticity, fit_linear_demand
 from .errors import BondEngineError, ValidationError
 from .io import (
@@ -43,7 +44,7 @@ from .io import (
     write_csv,
     write_json,
 )
-from .marketdata import Quote, QuoteCheck, validate_quotes
+from .marketdata import DataQualityReport, Quote, QuoteCheck, validate_quotes
 from .pricing import (
     BondContext,
     build_context,
@@ -228,6 +229,170 @@ def _stress(cfg: RunConfig, ledger: InvariantLedger, n: int) -> tuple[dict[str, 
             contexts, yields)
 
 
+def _build_schedules(bonds: list[TermSheet], ledger: InvariantLedger) -> dict[str, Schedule]:
+    schedules: dict[str, Schedule] = {ts.id: build_schedule(ts) for ts in bonds}
+    for ts in bonds:
+        flows = schedules[ts.id].flows
+        ledger.check("principal_conserved",
+                     schedules[ts.id].total_principal
+                     == ts.face_value * (1 + ts.redemption_premium), ts.id)
+        ledger.check("payment_dates_increasing",
+                     all(b.payment_date > a.payment_date for a, b in pairwise(flows)), ts.id)
+    return schedules
+
+
+def _build_curve(trade_date: date, par: list[ParInstrument], ledger: InvariantLedger) -> ZeroCurve:
+    curve = bootstrap(trade_date, par)
+    for inst in par:
+        n = round(inst.tenor * inst.frequency)
+        if n >= 1:
+            coupon = 100 * inst.par_yield / inst.frequency
+            pv = math.fsum([coupon * curve.discount(k / inst.frequency) for k in range(1, n + 1)]
+                           + [100 * curve.discount(inst.tenor)])
+        else:
+            pv = 100 * (1 + inst.par_yield * inst.tenor) * curve.discount(inst.tenor)
+        ledger.check("curve_reprices_par", abs(pv - 100) <= 1e-8, f"{inst.tenor}y", pv - 100)
+    return curve
+
+
+@dataclass(frozen=True)
+class _Market:
+    """Everything valuation needs about the trade date: contexts, curve, accepted quotes."""
+
+    cfg: RunConfig
+    by_id: dict[str, TermSheet]
+    contexts: dict[str, BondContext]
+    status: dict[str, str]
+    curve: ZeroCurve
+
+    @classmethod
+    def build(cls, cfg: RunConfig, bonds: list[TermSheet], schedules: dict[str, Schedule],
+              curve: ZeroCurve) -> _Market:
+        contexts: dict[str, BondContext] = {}
+        status: dict[str, str] = {}
+        for ts in bonds:
+            settle = settlement_date(ts, cfg.trade_date)
+            if settle >= ts.maturity_date:
+                status[ts.id] = "MATURED"
+                continue
+            try:
+                contexts[ts.id] = build_context(schedules[ts.id], settle)
+            except ValidationError as exc:
+                status[ts.id] = f"NOT_PRICEABLE: {exc}"
+        return cls(cfg, {ts.id: ts for ts in bonds}, contexts, status, curve)
+
+    def on_curve(self, ts: TermSheet) -> bool:
+        return ts.currency == self.cfg.curve_currency
+
+    def peer_key(self, bond_id: str) -> str:
+        ts = self.by_id[bond_id]
+        return f"{ts.currency}:{ts.rating}"
+
+    def spread_of(self, quote: Quote) -> float:
+        ctx = self.contexts.get(quote.bond_id)
+        if ctx is None:
+            raise ValueError("bond is matured or not priceable on this date")
+        if not self.on_curve(self.by_id[quote.bond_id]):
+            return 0.0
+        return z_spread(ctx, self.curve, quote.mid + ctx.accrued.per_100)
+
+
+@dataclass(frozen=True)
+class _Marks:
+    """Where each bond's clean price comes from: its own mid, or its peers' spread."""
+
+    accepted: dict[str, Quote]
+    peer_spreads: dict[str, list[float]]
+    corporate: list[float]
+
+    @classmethod
+    def build(cls, market: _Market, report: DataQualityReport) -> _Marks:
+        peer_spreads: dict[str, list[float]] = {}
+        for bond_id, quote in report.accepted.items():
+            if market.on_curve(market.by_id[bond_id]):
+                peer_spreads.setdefault(market.peer_key(bond_id), []).append(
+                    market.spread_of(quote))
+        corporate = [s for k, v in peer_spreads.items() if not k.endswith(":SOV") for s in v]
+        return cls(dict(report.accepted), peer_spreads, corporate)
+
+    def clean_price(self, market: _Market, ts: TermSheet) -> tuple[float, str] | None:
+        """(clean price, source), or None when there is neither a quote nor a curve."""
+        quote = self.accepted.get(ts.id)
+        if quote is not None:
+            return quote.mid, "MARKET_MID"
+        if not market.on_curve(ts):
+            return None
+        peers = self.peer_spreads.get(market.peer_key(ts.id))
+        if peers:
+            zs, source = statistics.median(peers), f"MATRIX:{ts.rating}"
+        elif self.corporate and ts.rating != "SOV":
+            zs, source = statistics.median(self.corporate), "MATRIX:ALL_CORPORATE"
+        else:
+            zs, source = 0.0, "MODEL:CURVE"
+        ctx = market.contexts[ts.id]
+        return price_on_curve(ctx, market.curve, zs) - ctx.accrued.per_100, source
+
+
+def _valuations(bonds: list[TermSheet], market: _Market, marks: _Marks,
+                ledger: InvariantLedger) -> list[dict[str, Any]]:
+    valuations: list[dict[str, Any]] = []
+    for ts in bonds:
+        row: dict[str, Any] = {"id": ts.id, "market": ts.market, "rating": ts.rating,
+                               "currency": ts.currency, "maturity": ts.maturity_date}
+        valuations.append(row)
+        if ts.id in market.status:
+            row["status"] = market.status[ts.id]
+            continue
+        ctx = market.contexts[ts.id]
+        row["settlement_date"] = ctx.settle
+        try:
+            mark = marks.clean_price(market, ts)
+            if mark is None:
+                row["status"] = "NO_PRICE: no quote and no curve in this currency"
+                continue
+            clean, source = mark
+            row.update(_value_bond(ts, ctx, clean, ledger,
+                                   market.curve if market.on_curve(ts) else None))
+            row["status"], row["source"] = "PRICED", source
+        except BondEngineError as exc:
+            row["status"] = f"ERROR: {exc}"
+    return valuations
+
+
+VALUATION_COLUMNS = ["id", "status", "source", "settlement_date", "clean", "dirty", "accrued",
+                     "yield", "z_spread_bp", "modified_duration", "convexity", "dv01",
+                     "settlement_amount_per_bond"]
+CURVE_TENORS = (0.25, 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 40)
+
+
+def _tables(bonds: list[TermSheet], schedules: dict[str, Schedule], curve: ZeroCurve,
+            report: DataQualityReport) -> dict[str, list[list[Any]]]:
+    return {
+        "cashflows": [
+            [ts.id, i + 1, f.accrual_start, f.accrual_end, f.payment_date, f.notional, f.rate,
+             f.coupon, f.principal, f.regular]
+            for ts in bonds for i, f in enumerate(schedules[ts.id].flows)],
+        "curve": [[tn, curve.zero_rate(tn), math.expm1(curve.zero_rate(tn)), curve.discount(tn)]
+                  for tn in CURVE_TENORS],
+        "quotes_rejected": [[q.bond_id, q.timestamp, q.bid, q.ask, why.value, detail]
+                            for q, why, detail in report.rejected],
+    }
+
+
+def _write_tables(out: Path, tables: dict[str, list[list[Any]]],
+                  valuations: list[dict[str, Any]]) -> None:
+    write_csv(out / "cashflows.csv",
+              ["bond_id", "period", "accrual_start", "accrual_end", "payment_date", "notional",
+               "rate", "coupon", "principal", "regular"], tables["cashflows"])
+    write_csv(out / "curve.csv", ["tenor_years", "zero_rate_cc", "zero_rate_annual",
+                                  "discount_factor"], tables["curve"])
+    write_csv(out / "quotes_rejected.csv",
+              ["bond_id", "timestamp", "bid", "ask", "reason", "detail"],
+              tables["quotes_rejected"])
+    write_csv(out / "valuations.csv", VALUATION_COLUMNS,
+              [[v.get(c, "") for c in VALUATION_COLUMNS] for v in valuations])
+
+
 def run(config_path: str | Path, out_dir: str | Path, *, stress_bonds: int | None = None,
         scalar_calls: int | None = None) -> dict[str, Any]:
     started = time.perf_counter()
@@ -236,120 +401,42 @@ def run(config_path: str | Path, out_dir: str | Path, *, stress_bonds: int | Non
     out.mkdir(parents=True, exist_ok=True)
     ledger = InvariantLedger()
     timings: dict[str, float] = {}
-
-    def lap(name: str, t0: float) -> float:
-        now = time.perf_counter()
-        timings[name] = now - t0
-        return now
-
     t = time.perf_counter()
+
+    def lap(name: str) -> None:
+        nonlocal t
+        now = time.perf_counter()
+        timings[name], t = now - t, now
+
     if cfg.calendar_file is not None:
         register_calendar(HolidayCalendar.from_json(cfg.calendar_file))
     bonds = load_termsheets(cfg.termsheets)
     quotes = load_quotes(cfg.quotes)
     par = load_par_curve(cfg.par_curve)
-    t = lap("load", t)
+    lap("load")
 
-    schedules: dict[str, Schedule] = {ts.id: build_schedule(ts) for ts in bonds}
-    for ts in bonds:
-        sched = schedules[ts.id]
-        total = sched.total_principal
-        ledger.check("principal_conserved", total == ts.face_value * (1 + ts.redemption_premium),
-                     ts.id)
-        ledger.check("payment_dates_increasing",
-                     all(b.payment_date > a.payment_date
-                         for a, b in zip(sched.flows, sched.flows[1:], strict=False)), ts.id)
-    t = lap("schedules", t)
+    schedules = _build_schedules(bonds, ledger)
+    lap("schedules")
 
-    curve = bootstrap(cfg.trade_date, par)
-    for inst in par:
-        n = round(inst.tenor * inst.frequency)
-        if n >= 1:
-            pv = math.fsum([100 * inst.par_yield / inst.frequency * curve.discount(k / inst.frequency)
-                            for k in range(1, n + 1)] + [100 * curve.discount(inst.tenor)])
-        else:
-            pv = 100 * (1 + inst.par_yield * inst.tenor) * curve.discount(inst.tenor)
-        ledger.check("curve_reprices_par", abs(pv - 100) <= 1e-8, f"{inst.tenor}y", pv - 100)
-    t = lap("curve", t)
+    curve = _build_curve(cfg.trade_date, par, ledger)
+    lap("curve")
 
-    by_id = {ts.id: ts for ts in bonds}
-    contexts: dict[str, BondContext] = {}
-    status: dict[str, str] = {}
-    for ts in bonds:
-        settle = settlement_date(ts, cfg.trade_date)
-        if settle >= ts.maturity_date:
-            status[ts.id] = "MATURED"
-            continue
-        try:
-            contexts[ts.id] = build_context(schedules[ts.id], settle)
-        except ValidationError as exc:
-            status[ts.id] = f"NOT_PRICEABLE: {exc}"
-
-    def spread_of(q: Quote) -> float:
-        ctx = contexts.get(q.bond_id)
-        if ctx is None:
-            raise ValueError("bond is matured or not priceable on this date")
-        if by_id[q.bond_id].currency != cfg.curve_currency:
-            return 0.0
-        return z_spread(ctx, curve, q.mid + ctx.accrued.per_100)
-
+    market = _Market.build(cfg, bonds, schedules, curve)
     report = validate_quotes(
-        quotes, as_of=cfg.as_of, known_bonds=set(by_id), check=cfg.quote_check,
-        spread_of=spread_of,
-        peer_group=lambda b: f"{by_id[b].currency}:{by_id[b].rating}",
+        quotes, as_of=cfg.as_of, known_bonds=set(market.by_id), check=cfg.quote_check,
+        spread_of=market.spread_of, peer_group=market.peer_key,
     )
-    t = lap("quotes", t)
+    lap("quotes")
 
-    # Matrix pricing: peer medians of Z-spreads from the quotes that survived.
-    peer_spreads: dict[str, list[float]] = {}
-    for bond_id, q in report.accepted.items():
-        ts = by_id[bond_id]
-        if ts.currency == cfg.curve_currency:
-            key = f"{ts.currency}:{ts.rating}"
-            peer_spreads.setdefault(key, []).append(spread_of(q))
-    corporate = [s for k, v in peer_spreads.items() if not k.endswith(":SOV") for s in v]
-
-    valuations: list[dict[str, Any]] = []
-    for ts in bonds:
-        row: dict[str, Any] = {"id": ts.id, "market": ts.market, "rating": ts.rating,
-                               "currency": ts.currency, "maturity": ts.maturity_date}
-        if ts.id in status:
-            row["status"] = status[ts.id]
-            valuations.append(row)
-            continue
-        ctx = contexts[ts.id]
-        row["settlement_date"] = ctx.settle
-        q = report.accepted.get(ts.id)
-        try:
-            if q is not None:
-                clean, source = q.mid, "MARKET_MID"
-            elif ts.currency == cfg.curve_currency:
-                peers = peer_spreads.get(f"{ts.currency}:{ts.rating}")
-                if peers:
-                    zs, source = statistics.median(peers), f"MATRIX:{ts.rating}"
-                elif corporate and ts.rating != "SOV":
-                    zs, source = statistics.median(corporate), "MATRIX:ALL_CORPORATE"
-                else:
-                    zs, source = 0.0, "MODEL:CURVE"
-                clean = price_on_curve(ctx, curve, zs) - ctx.accrued.per_100
-            else:
-                row["status"] = "NO_PRICE: no quote and no curve in this currency"
-                valuations.append(row)
-                continue
-            row.update(_value_bond(ts, ctx, clean, ledger,
-                                   curve if ts.currency == cfg.curve_currency else None))
-            row["status"], row["source"] = "PRICED", source
-        except BondEngineError as exc:
-            row["status"] = f"ERROR: {exc}"
-        valuations.append(row)
-    t = lap("valuation", t)
+    valuations = _valuations(bonds, market, _Marks.build(market, report), ledger)
+    lap("valuation")
 
     issuance = _issuance(cfg, ledger)
-    t = lap("issuance", t)
+    lap("issuance")
 
     n_stress = stress_bonds if stress_bonds is not None else cfg.stress_bonds
     stress, stress_ctx, stress_y = _stress(cfg, ledger, n_stress)
-    t = lap("stress", t)
+    lap("stress")
 
     calls = scalar_calls if scalar_calls is not None else cfg.scalar_calls
     benchmarks = {
@@ -357,36 +444,17 @@ def run(config_path: str | Path, out_dir: str | Path, *, stress_bonds: int | Non
         "scalar": bench.scalar_latency(stress_ctx, stress_y.tolist(), calls),
         "batch": bench.batch_throughput(stress_ctx, stress_y),
     }
-    t = lap("benchmarks", t)
+    lap("benchmarks")
 
-    cashflow_rows = [
-        [ts.id, i + 1, f.accrual_start, f.accrual_end, f.payment_date, f.notional, f.rate,
-         f.coupon, f.principal, f.regular]
-        for ts in bonds for i, f in enumerate(schedules[ts.id].flows)
-    ]
-    curve_rows = [[tn, curve.zero_rate(tn), math.expm1(curve.zero_rate(tn)), curve.discount(tn)]
-                  for tn in (0.25, 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 40)]
-    rejected = [[q.bond_id, q.timestamp, q.bid, q.ask, why.value, detail]
-                for q, why, detail in report.rejected]
+    tables = _tables(bonds, schedules, curve, report)
     deterministic = {
-        "valuations": valuations, "cashflows": cashflow_rows, "curve": curve_rows,
-        "quotes_rejected": sorted(map(str, rejected)), "issuance": issuance, "stress": stress,
+        "valuations": valuations, "cashflows": tables["cashflows"], "curve": tables["curve"],
+        "quotes_rejected": sorted(map(str, tables["quotes_rejected"])), "issuance": issuance,
+        "stress": stress,
         "invariants": {"checks": ledger.checks, "violations": ledger.violations},
     }
     output_digest = digest(deterministic)
-
-    write_csv(out / "cashflows.csv",
-              ["bond_id", "period", "accrual_start", "accrual_end", "payment_date", "notional",
-               "rate", "coupon", "principal", "regular"], cashflow_rows)
-    write_csv(out / "curve.csv", ["tenor_years", "zero_rate_cc", "zero_rate_annual",
-                                  "discount_factor"], curve_rows)
-    write_csv(out / "quotes_rejected.csv",
-              ["bond_id", "timestamp", "bid", "ask", "reason", "detail"], rejected)
-    valuation_cols = ["id", "status", "source", "settlement_date", "clean", "dirty", "accrued",
-                      "yield", "z_spread_bp", "modified_duration", "convexity", "dv01",
-                      "settlement_amount_per_bond"]
-    write_csv(out / "valuations.csv", valuation_cols,
-              [[v.get(c, "") for c in valuation_cols] for v in valuations])
+    _write_tables(out, tables, valuations)
     summary = {
         "trade_date": cfg.trade_date, "as_of": cfg.as_of, "bonds": len(bonds),
         "quotes": report.counts(), "valuations": valuations, "issuance": issuance,
@@ -431,7 +499,8 @@ def format_summary(s: dict[str, Any]) -> str:
             f"{iss['demand_change_per_bp_pct']:.2f}% per 1bp of yield")
     st = s["stress"]
     lines.append(f"Stress: {st['bonds']} random bonds, max round-trip yield error "
-                 f"{st['max_round_trip_error']:.2e}, batch vs scalar {st['batch_scalar_max_diff']:.2e}")
+                 f"{st['max_round_trip_error']:.2e}, "
+                 f"batch vs scalar {st['batch_scalar_max_diff']:.2e}")
     b = s["benchmarks"]
     sc = b["scalar"]
     lines.append(
