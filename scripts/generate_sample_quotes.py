@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from bondengine.calendars import HolidayCalendar, register_calendar  # noqa: E402
 from bondengine.curve import bootstrap, price_on_curve  # noqa: E402
 from bondengine.io import load_par_curve, load_termsheets  # noqa: E402
-from bondengine.pricing import build_context  # noqa: E402
+from bondengine.pricing import build_context, price_from_yield  # noqa: E402
 from bondengine.schedule import build_schedule, settlement_date  # noqa: E402
 
 TRADE_DATE = date(2026, 12, 3)
@@ -38,11 +38,14 @@ def main() -> None:
     curve = bootstrap(TRADE_DATE, load_par_curve(ROOT / "data" / "sample" / "gsec_par_curve.csv"))
     rows: list[list[str]] = []
     for i, ts in enumerate(bonds):
-        if ts.maturity_date <= TRADE_DATE or ts.currency != "INR":
+        if ts.maturity_date <= TRADE_DATE:
             continue
         ctx = build_context(build_schedule(ts), settlement_date(ts, TRADE_DATE))
-        z = SPREADS_BP[ts.rating] / 1e4 + (i % 5 - 2) * 0.0002  # a little dispersion
-        clean = price_on_curve(ctx, curve, z) - ctx.accrued.per_100
+        if ts.currency != "INR":  # no USD curve in the sample: quote at a 4.30% yield
+            clean = price_from_yield(ctx, 0.043).clean
+        else:
+            z = SPREADS_BP[ts.rating] / 1e4 + (i % 5 - 2) * 0.0002  # a little dispersion
+            clean = price_on_curve(ctx, curve, z) - ctx.accrued.per_100
         half = HALF_SPREAD.get(ts.rating, 0.08)
         rows.append([ts.id, STAMP.format(i % 60), f"{clean - half:.4f}", f"{clean + half:.4f}"])
 

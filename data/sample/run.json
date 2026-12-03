@@ -1,0 +1,19 @@
+{
+  "trade_date": "2026-12-03",
+  "as_of": "2026-12-03T17:00:00",
+  "curve_currency": "INR",
+  "calendar_file": "../calendars/IN.json",
+  "termsheets": "termsheets.json",
+  "quotes": "quotes.csv",
+  "par_curve": "gsec_par_curve.csv",
+  "issuance": "issuance.json",
+  "book": "book.csv",
+  "quote_check": {
+    "max_age_hours": 24,
+    "max_relative_spread": 0.02,
+    "mad_k": 5.0,
+    "min_peers": 5
+  },
+  "stress": {"seed": 20261206, "bonds": 5000},
+  "benchmark": {"scalar_calls": 2000}
+}
