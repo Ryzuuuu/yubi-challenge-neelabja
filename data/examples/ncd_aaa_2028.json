@@ -1,0 +1,10 @@
+{
+  "id": "NCD-AAA-780-2028",
+  "market": "INR_CORPORATE",
+  "rating": "AAA",
+  "issue_date": "2023-09-20",
+  "maturity_date": "2028-09-20",
+  "coupon_rate": "0.0780",
+  "frequency": 1,
+  "face_value": 100000
+}

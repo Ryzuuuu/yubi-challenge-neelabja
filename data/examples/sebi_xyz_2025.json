@@ -1,0 +1,9 @@
+{
+  "id": "SEBI-XYZ-2025",
+  "market": "INR_CORPORATE",
+  "issue_date": "2020-12-14",
+  "maturity_date": "2025-12-14",
+  "coupon_rate": "0.0895",
+  "frequency": 1,
+  "face_value": 1000000
+}
