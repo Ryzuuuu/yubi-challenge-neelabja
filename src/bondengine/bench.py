@@ -13,6 +13,7 @@ import statistics
 import sys
 import time
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -59,8 +60,8 @@ def scalar_latency(contexts: Sequence[BondContext], yields: Sequence[float],
     for k in range(calls):
         i = k % n
         ctx, y, p = contexts[i], yields[i], prices[i]
-        price_ns += _time_calls(lambda ctx=ctx, y=y: price_from_yield(ctx, y), 1)
-        yield_ns += _time_calls(lambda ctx=ctx, p=p: yield_from_price(ctx, p), 1)
+        price_ns += _time_calls(partial(price_from_yield, ctx, y), 1)
+        yield_ns += _time_calls(partial(yield_from_price, ctx, p), 1)
     return {"price_from_yield": _percentiles(price_ns),
             "yield_from_price": _percentiles(yield_ns)}
 

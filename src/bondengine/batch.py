@@ -76,7 +76,7 @@ def compile_book(contexts: Sequence[BondContext]) -> BatchBook:
         times = np.zeros((idx.size, width))
         comp = np.ones((idx.size, 1))
         for row, i in enumerate(idx):
-            ctx = contexts[i]
+            ctx = contexts[int(i)]
             amounts[row, : ctx.n_flows] = ctx.amounts
             times[row, : ctx.n_flows] = ctx.times()
             comp[row, 0] = ctx.termsheet.compounding
