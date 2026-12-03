@@ -154,7 +154,8 @@ def build_schedule(ts: TermSheet) -> Schedule:
         for i, end in enumerate(dates):
             from_maturity = n - 1 - i
             is_last = i == n - 1
-            if ts.is_zero_coupon:
+            if ts.is_zero_coupon or i > 0:
+                # Only the first period can be irregular: later ones run grid to grid.
                 ref_start, regular, length = start, True, Fraction(1)
             else:
                 ref_start = add_months(ts.maturity_date, -(from_maturity + 1) * step, eom=eom)

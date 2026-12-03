@@ -144,6 +144,7 @@ def test_discount_times_are_positive_and_increasing() -> None:
     from .test_pricing_parity import sebi_xyz
 
     ctx = build_context(sebi_xyz(), date(2022, 1, 10))
-    for times in (ctx.t_periodic, ctx.t_actual, ctx.t_simple):
+    assert ctx.t_simple == ()  # only computed for SIMPLE-yield bonds
+    for times in (ctx.t_periodic, ctx.t_actual):
         assert all(t > 0 for t in times)
         assert list(times) == sorted(times)
