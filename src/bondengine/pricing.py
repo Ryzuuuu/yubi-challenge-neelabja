@@ -16,11 +16,11 @@ from decimal import ROUND_HALF_UP, Decimal, localcontext
 from fractions import Fraction
 
 from .daycount import DayCount, period_fraction, year_fraction
-from .errors import ConvergenceError, NoSolutionError, ValidationError
+from .errors import NoSolutionError, ValidationError
+from .numerics import safeguarded_newton
 from .schedule import DECIMAL_PRECISION, Schedule, _notional_length
 from .termsheet import CouponBasis, TermSheet, YieldConvention
 
-_MAX_SOLVER_ITERATIONS = 200
 _PRICE_TOLERANCE = 1e-13  # relative to max(1, target price)
 _CONTINUOUS_FLOOR = -1.0  # -100% continuously compounded: below this nothing is meaningful
 
@@ -293,9 +293,9 @@ def solve_yield(ctx: BondContext, target_dirty: float, guess: float | None = Non
     """Yield that reproduces ``target_dirty`` (per 100).
 
     Price is strictly decreasing in yield (all flows positive), so the root is unique.
-    The solver keeps a bracket [lo, hi] that always contains it and takes Newton steps
-    with the analytic derivative, falling back to bisection whenever a step leaves the
-    bracket or fails to halve the error. Bisection alone guarantees termination.
+    After finding a bracket [lo, hi] it runs :func:`safeguarded_newton`: Newton steps with
+    the analytic derivative, bisection whenever a step leaves the bracket or fails to
+    halve the error. Bisection alone guarantees termination.
     """
     if not math.isfinite(target_dirty) or target_dirty <= 0:
         raise ValidationError(f"dirty price must be a positive finite number, got {target_dirty}")
@@ -322,33 +322,14 @@ def solve_yield(ctx: BondContext, target_dirty: float, guess: float | None = Non
             f"admissible yield gives ({_safe_price(ctx, lo):.10g} at y={lo:.6g})"
         )
 
-    y = guess if guess is not None and lo < guess < hi else 0.5 * (lo + hi)
-    tol = _PRICE_TOLERANCE * max(1.0, target_dirty)
-    prev_err = math.inf
-    for it in range(1, _MAX_SOLVER_ITERATIONS + 1):
-        try:
-            p, dp, _ = price_and_derivatives(ctx, y)
-        except (OverflowError, ZeroDivisionError):
-            p, dp = math.inf, -math.inf
-        err = p - target_dirty
-        if abs(err) <= tol:
-            return SolveResult(y, it)
-        if err > 0:
-            lo = y
-        else:
-            hi = y
-        newton = y - err / dp if math.isfinite(err) and dp < 0 else math.nan
-        if lo < newton < hi and abs(err) < 0.5 * prev_err:
-            y_next = newton
-        else:
-            y_next = 0.5 * (lo + hi)
-        prev_err = abs(err)
-        if y_next == y or hi - lo <= 4 * math.ulp(max(1.0, abs(y))):
-            return SolveResult(y_next, it)
-        y = y_next
-    raise ConvergenceError(  # pragma: no cover - bisection converges in < 1100 steps
-        f"{ctx.termsheet.id}: yield solver did not converge in {_MAX_SOLVER_ITERATIONS} steps"
+    def residual(y: float) -> tuple[float, float]:
+        p, dp, _ = price_and_derivatives(ctx, y)
+        return p - target_dirty, dp
+
+    root = safeguarded_newton(
+        residual, lo, hi, tol=_PRICE_TOLERANCE * max(1.0, target_dirty), guess=guess
     )
+    return SolveResult(root.value, root.iterations)
 
 
 def yield_from_price(ctx: BondContext, clean_price: float) -> float:
