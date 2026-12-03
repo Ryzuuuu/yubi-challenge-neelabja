@@ -1,0 +1,232 @@
+[
+  {
+    "id": "GS-654-2032",
+    "market": "INR_GSEC",
+    "rating": "SOV",
+    "issue_date": "2022-01-17",
+    "maturity_date": "2032-01-17",
+    "coupon_rate": "0.0654"
+  },
+  {
+    "id": "GS-718-2033",
+    "market": "INR_GSEC",
+    "rating": "SOV",
+    "issue_date": "2023-07-24",
+    "maturity_date": "2033-07-24",
+    "coupon_rate": "0.0718"
+  },
+  {
+    "id": "GS-710-2034",
+    "market": "INR_GSEC",
+    "rating": "SOV",
+    "issue_date": "2024-04-08",
+    "maturity_date": "2034-04-08",
+    "coupon_rate": "0.0710"
+  },
+  {
+    "id": "GS-679-2034",
+    "market": "INR_GSEC",
+    "rating": "SOV",
+    "issue_date": "2024-10-07",
+    "maturity_date": "2034-10-07",
+    "coupon_rate": "0.0679"
+  },
+  {
+    "id": "GS-692-2039",
+    "market": "INR_GSEC",
+    "rating": "SOV",
+    "issue_date": "2024-11-18",
+    "maturity_date": "2039-11-18",
+    "coupon_rate": "0.0692"
+  },
+  {
+    "id": "GS-730-2053",
+    "market": "INR_GSEC",
+    "rating": "SOV",
+    "issue_date": "2023-06-19",
+    "maturity_date": "2053-06-19",
+    "coupon_rate": "0.0730"
+  },
+  {
+    "id": "NCD-AAA-772-2027",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2024-06-28",
+    "maturity_date": "2027-06-28",
+    "coupon_rate": "0.0772",
+    "frequency": 1,
+    "face_value": 100000
+  },
+  {
+    "id": "NCD-AAA-780-2028",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2023-09-20",
+    "maturity_date": "2028-09-20",
+    "coupon_rate": "0.0780",
+    "frequency": 1,
+    "face_value": 100000
+  },
+  {
+    "id": "NCD-AAA-795-2029",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2024-03-15",
+    "maturity_date": "2029-03-15",
+    "coupon_rate": "0.0795",
+    "frequency": 1,
+    "face_value": 100000
+  },
+  {
+    "id": "NCD-AAA-775-2029B",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2024-10-25",
+    "maturity_date": "2029-10-25",
+    "coupon_rate": "0.0775",
+    "frequency": 1,
+    "face_value": 100000
+  },
+  {
+    "id": "NCD-AAA-805-2030",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2025-02-10",
+    "maturity_date": "2030-02-10",
+    "coupon_rate": "0.0805",
+    "frequency": 1,
+    "face_value": 100000
+  },
+  {
+    "id": "NCD-AAA-810-2031",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2025-08-14",
+    "maturity_date": "2031-08-14",
+    "coupon_rate": "0.0810",
+    "frequency": 1,
+    "face_value": 100000
+  },
+  {
+    "id": "NCD-AAA-790-2032",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2025-12-01",
+    "maturity_date": "2032-12-01",
+    "coupon_rate": "0.0790",
+    "frequency": 1,
+    "face_value": 100000
+  },
+  {
+    "id": "NCD-NBFC-925-2028-M",
+    "market": "INR_CORPORATE",
+    "rating": "AA-",
+    "issue_date": "2025-04-01",
+    "maturity_date": "2028-04-01",
+    "coupon_rate": "0.0925",
+    "frequency": 12,
+    "face_value": 1000
+  },
+  {
+    "id": "NCD-AMORT-975-2030",
+    "market": "INR_CORPORATE",
+    "rating": "A+",
+    "issue_date": "2024-01-10",
+    "maturity_date": "2030-01-10",
+    "coupon_rate": "0.0975",
+    "frequency": 1,
+    "face_value": 100000,
+    "amortization": [
+      {
+        "on": "2028-01-10",
+        "fraction": "0.30"
+      },
+      {
+        "on": "2029-01-10",
+        "fraction": "0.30"
+      }
+    ]
+  },
+  {
+    "id": "NCD-STEP-840-2029",
+    "market": "INR_CORPORATE",
+    "rating": "AA",
+    "issue_date": "2024-05-20",
+    "maturity_date": "2029-05-20",
+    "coupon_rate": "0.0840",
+    "frequency": 1,
+    "face_value": 100000,
+    "coupon_steps": [
+      {
+        "effective": "2027-05-20",
+        "rate": "0.0890"
+      }
+    ]
+  },
+  {
+    "id": "PSU-Q-760-2035-PREM",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2025-03-31",
+    "maturity_date": "2035-03-31",
+    "coupon_rate": "0.0760",
+    "frequency": 4,
+    "face_value": 100000,
+    "redemption_premium": "0.01"
+  },
+  {
+    "id": "NCD-ODD-850-2030",
+    "market": "INR_CORPORATE",
+    "rating": "AA+",
+    "issue_date": "2025-11-05",
+    "maturity_date": "2030-09-30",
+    "coupon_rate": "0.0850",
+    "frequency": 1,
+    "face_value": 100000,
+    "first_coupon_date": "2026-09-30"
+  },
+  {
+    "id": "ZCB-DD-2029",
+    "market": "INR_CORPORATE",
+    "rating": "AAA",
+    "issue_date": "2024-08-01",
+    "maturity_date": "2029-08-01",
+    "coupon_rate": 0,
+    "frequency": 0,
+    "face_value": 100000
+  },
+  {
+    "id": "TB-364-2027",
+    "market": "INR_TBILL",
+    "rating": "SOV",
+    "issue_date": "2026-07-09",
+    "maturity_date": "2027-07-08"
+  },
+  {
+    "id": "UST-425-2034",
+    "market": "US_TREASURY",
+    "rating": "SOV-US",
+    "issue_date": "2024-11-15",
+    "maturity_date": "2034-11-15",
+    "coupon_rate": "0.0425"
+  },
+  {
+    "id": "SEBI-XYZ-2025",
+    "market": "INR_CORPORATE",
+    "rating": "NR",
+    "issue_date": "2020-12-14",
+    "maturity_date": "2025-12-14",
+    "coupon_rate": "0.0895",
+    "frequency": 1,
+    "face_value": 1000000
+  },
+  {
+    "id": "EXCEL-DOC-2017",
+    "market": "EXCEL",
+    "rating": "NR",
+    "issue_date": "2007-11-15",
+    "maturity_date": "2017-11-15",
+    "coupon_rate": "0.0575",
+    "frequency": 2
+  }
+]
