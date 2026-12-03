@@ -38,6 +38,10 @@ where = ["src"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+filterwarnings = [
+    # third-party: starlette's TestClient nags about its own httpx dependency
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
 markers = [
     "slow: long-running stress tests (deselect with -m 'not slow')",
 ]
