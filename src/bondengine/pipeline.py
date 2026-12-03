@@ -362,6 +362,7 @@ def _valuations(bonds: list[TermSheet], market: _Market, marks: _Marks,
 VALUATION_COLUMNS = ["id", "status", "source", "settlement_date", "clean", "dirty", "accrued",
                      "yield", "z_spread_bp", "modified_duration", "convexity", "dv01",
                      "settlement_amount_per_bond"]
+STRESS_NOISE = frozenset({"max_round_trip_error", "batch_scalar_max_diff"})
 CURVE_TENORS = (0.25, 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 40)
 
 
@@ -450,7 +451,9 @@ def run(config_path: str | Path, out_dir: str | Path, *, stress_bonds: int | Non
     deterministic = {
         "valuations": valuations, "cashflows": tables["cashflows"], "curve": tables["curve"],
         "quotes_rejected": sorted(map(str, tables["quotes_rejected"])), "issuance": issuance,
-        "stress": stress,
+        # error magnitudes near 1e-13 are rounding noise, so only their pass/fail
+        # (already in the ledger) is part of the digest
+        "stress": {k: v for k, v in stress.items() if k not in STRESS_NOISE},
         "invariants": {"checks": ledger.checks, "violations": ledger.violations},
     }
     output_digest = digest(deterministic)

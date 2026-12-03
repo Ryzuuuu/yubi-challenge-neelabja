@@ -8,7 +8,9 @@ from pathlib import Path
 import pytest
 
 from bondengine.cli import main
+from bondengine.io import canonical_json, digest
 from bondengine.pipeline import format_summary, run
+from bondengine.pricing import PriceResult
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "data" / "sample" / "run.json"
@@ -108,3 +110,14 @@ def test_cli_bad_input_exit_code(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert main(["schedule", str(bad)]) == 2
     assert "maturity_date" in capsys.readouterr().err
     assert main(["schedule", str(tmp_path / "missing.json")]) == 2
+
+
+def test_digest_ignores_last_bit_float_noise() -> None:
+    # 0.1 + 0.2 and 0.3 differ only in the last bit, as libm results do across platforms
+    assert digest({"x": [0.1 + 0.2]}) == digest({"x": [0.3]})
+    assert digest({"x": [0.3]}) != digest({"x": [0.3000000001]})
+
+
+def test_keyword_dodging_field_names_serialise_cleanly() -> None:
+    assert canonical_json(PriceResult(1.0, 1.0, 0.0, 0.07)) == (
+        '{"accrued":0.0,"clean":1.0,"dirty":1.0,"yield":0.07}')

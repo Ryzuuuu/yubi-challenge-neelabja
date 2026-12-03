@@ -129,17 +129,41 @@ def to_jsonable(obj: Any) -> Any:
     if isinstance(obj, (list, tuple)):
         return [to_jsonable(v) for v in obj]
     if hasattr(obj, "__dataclass_fields__"):
-        return {k: to_jsonable(getattr(obj, k)) for k in obj.__dataclass_fields__}
+        # a trailing underscore only dodges a Python keyword (yield_ -> "yield")
+        return {k.rstrip("_"): to_jsonable(getattr(obj, k)) for k in obj.__dataclass_fields__}
     raise TypeError(f"cannot serialise {type(obj).__name__}")
 
 
-def canonical_json(obj: Any) -> str:
-    return json.dumps(to_jsonable(obj), sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=True, allow_nan=False)
+DIGEST_SIGNIFICANT_DIGITS = 12
+
+
+def _round_floats(obj: Any, digits: int) -> Any:
+    if isinstance(obj, float):
+        return float(f"{obj:.{digits}g}")
+    if isinstance(obj, dict):
+        return {k: _round_floats(v, digits) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_round_floats(v, digits) for v in obj]
+    return obj
+
+
+def canonical_json(obj: Any, *, significant_digits: int | None = None) -> str:
+    data = to_jsonable(obj)
+    if significant_digits is not None:
+        data = _round_floats(data, significant_digits)
+    return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+                      allow_nan=False)
 
 
 def digest(obj: Any) -> str:
-    return hashlib.sha256(canonical_json(obj).encode("ascii")).hexdigest()
+    """SHA-256 of the canonical JSON, floats cut to 12 significant digits.
+
+    Platform maths libraries may differ in the last bit of exp/log/expm1, which is
+    about the 16th significant digit. Rounding to 12 keeps the digest identical across
+    operating systems while still catching any change a user could see.
+    """
+    text = canonical_json(obj, significant_digits=DIGEST_SIGNIFICANT_DIGITS)
+    return hashlib.sha256(text.encode("ascii")).hexdigest()
 
 
 def write_json(path: str | Path, obj: Any) -> None:
