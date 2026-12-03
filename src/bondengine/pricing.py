@@ -42,7 +42,7 @@ class BondContext:
     amounts: tuple[float, ...]  # per 100 of quoted face
     t_periodic: tuple[float, ...]  # years to each flow in street convention (periods / f)
     t_actual: tuple[float, ...]  # ACT/365 years to each payment date
-    t_simple: tuple[float, ...]  # day-count years to each payment date
+    t_simple: tuple[float, ...]  # day-count years to each payment date (SIMPLE bonds only)
     accrued: AccruedInterest
     quote_notional: Decimal  # outstanding face of one bond for the buyer: the base of "per 100"
     next_index: int  # index in the schedule of the first flow the buyer receives
@@ -151,6 +151,7 @@ def build_context(sched: Schedule, settle: date) -> BondContext:
     t_actual: list[float] = []
     t_simple: list[float] = []
     simple_dc = DayCount.ACT_365F if ts.day_count is DayCount.ACT_ACT_ICMA else ts.day_count
+    needs_simple = ts.yield_convention is YieldConvention.SIMPLE  # skip the work otherwise
     periods = cur.length - elapsed * cur.length  # remaining length of the current period
     for j in range(first, len(flows)):
         cf = flows[j]
@@ -168,7 +169,8 @@ def build_context(sched: Schedule, settle: date) -> BondContext:
                 f"{ts.id}: settlement {settle} is after the payment date {cf.payment_date}"
             )
         t_actual.append(days / 365)
-        t_simple.append(float(year_fraction(simple_dc, settle, cf.payment_date)))
+        if needs_simple:
+            t_simple.append(float(year_fraction(simple_dc, settle, cf.payment_date)))
 
     return BondContext(
         termsheet=ts, settle=settle, amounts=amounts, t_periodic=tuple(t_periodic),
@@ -309,18 +311,25 @@ def solve_yield(ctx: BondContext, target_dirty: float, guess: float | None = Non
         hi = hi * 2.0 + 1.0
         if hi > 1e6:
             raise NoSolutionError(f"{ctx.termsheet.id}: price {target_dirty} needs a yield > 1e8%")
-    # Lower end: halve the distance to the floor until the price is high enough. Every
-    # floor is finite here (a simple-yield floor is only infinite when all t are 0).
-    lo = 0.0
-    gap = lo - floor
-    while _safe_price(ctx, lo) < target_dirty and gap > 0:
-        gap /= 2.0
-        lo = floor + gap
+    # Lower end: step down from 0 in doubling steps, never crossing the floor. Most bonds
+    # stop at 0 at once (price at zero yield = sum of flows). Starting Newton from this
+    # left end is deliberate: price is convex and decreasing, so Newton iterates from the
+    # left approach the root monotonically and never overshoot it.
+    lo, step = 0.0, 0.01
+    while _safe_price(ctx, lo) < target_dirty:
+        nxt = lo - step
+        if nxt <= floor:
+            nxt = floor + (lo - floor) / 2.0
+        if nxt >= lo or nxt <= floor:
+            break
+        lo, step = nxt, step * 2.0
     if _safe_price(ctx, lo) < target_dirty:
         raise NoSolutionError(
             f"{ctx.termsheet.id}: dirty price {target_dirty} is above the highest price any "
             f"admissible yield gives ({_safe_price(ctx, lo):.10g} at y={lo:.6g})"
         )
+    if guess is None or not lo < guess < hi:
+        guess = lo
 
     def residual(y: float) -> tuple[float, float]:
         p, dp, _ = price_and_derivatives(ctx, y)

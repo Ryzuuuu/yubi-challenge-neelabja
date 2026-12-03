@@ -63,12 +63,15 @@ def _kind(ctx: BondContext) -> int:
 def compile_book(contexts: Sequence[BondContext]) -> BatchBook:
     n = len(contexts)
     kinds = np.fromiter((_kind(c) for c in contexts), dtype=np.int8, count=n)
+    flows = np.fromiter((c.n_flows for c in contexts), dtype=np.int64, count=n)
+    # Bucket by convention and by flow count rounded up to a power of two, so padding
+    # wastes at most half of any row (a 30y monthly bond must not pad a 2y annual one).
+    buckets = np.ceil(np.log2(np.maximum(flows, 1))).astype(np.int64)
     groups: list[_Group] = []
-    for kind in (_PERIODIC, _ANNUAL, _CONTINUOUS, _SIMPLE):
-        idx = np.flatnonzero(kinds == kind)
-        if idx.size == 0:
-            continue
-        width = max(contexts[i].n_flows for i in idx)
+    keys = sorted({(int(k), int(b)) for k, b in zip(kinds, buckets, strict=True)})
+    for kind, bucket in keys:
+        idx = np.flatnonzero((kinds == kind) & (buckets == bucket))
+        width = int(flows[idx].max())
         amounts = np.zeros((idx.size, width))
         times = np.zeros((idx.size, width))
         comp = np.ones((idx.size, 1))
@@ -154,19 +157,25 @@ def yield_batch(book: BatchBook, clean_prices: FloatArray) -> BatchYields:
         hi = np.where(grow, hi * 2.0 + 1.0, hi)
     feasible &= hi <= 1e6
 
+    # Step down from 0 in doubling steps without crossing the floor (see pricing.solve_yield).
     lo = np.zeros(n)
-    gap = lo - book.floor
+    step = np.full(n, 0.01)
     for _ in range(1100):
         p, _ = dirty_and_slope(book, lo)
-        need = feasible & (p < target) & (gap > 0)
+        need = feasible & (p < target)
         if not need.any():
             break
-        gap = np.where(need, gap / 2.0, gap)
-        lo = np.where(need, book.floor + gap, lo)
+        nxt = lo - step
+        nxt = np.where(nxt <= book.floor, book.floor + (lo - book.floor) / 2.0, nxt)
+        moved = need & (nxt < lo) & (nxt > book.floor)
+        if not moved.any():
+            break
+        lo = np.where(moved, nxt, lo)
+        step = np.where(moved, step * 2.0, step)
     p_lo, _ = dirty_and_slope(book, lo)
     feasible &= p_lo >= target
 
-    x = 0.5 * (lo + hi)
+    x = lo.copy()  # left start: monotone Newton convergence for convex decreasing price
     tol = _PRICE_TOLERANCE * np.maximum(1.0, np.where(feasible, target, 1.0))
     prev = np.full(n, np.inf)
     done = ~feasible
