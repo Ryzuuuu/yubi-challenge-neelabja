@@ -183,13 +183,23 @@ def period_fraction(
     *,
     maturity: date | None = None,
 ) -> Fraction:
-    """Fraction of the coupon period elapsed at ``point`` (Excel's A/E).
+    """Share of the coupon period elapsed at ``point``, always in [0, 1].
 
-    Actual/actual conventions measure real days against the real period length; the
-    others use their own day count against the nominal period (360/f, 365/f, ...), which
-    is how Excel's coupon functions and street convention define it.
+    Computed as A / (A + DSC), with A the convention's day count from the period start
+    and DSC its day count to the period end. On regular 30/360 dates A + DSC = 360/f, so
+    this equals Excel's A/E. It differs from Excel only where Excel's ratio leaves [0, 1]:
+    with a nominal denominator (ACT/360 in a leap year, 30E/360 from 28 February) Excel
+    can report A/E > 1, i.e. accrued interest above the coupon and a negative time to the
+    next payment. ``frequency`` is accepted for signature stability and validated only.
     """
+    if frequency <= 0:
+        raise ValidationError("period_fraction needs a positive coupon frequency")
     if convention.is_actual_actual:
         return Fraction((point - period_start).days, (period_end - period_start).days)
-    yf = year_fraction(convention, period_start, point, maturity=maturity)
-    return yf * frequency
+    elapsed = day_count(convention, period_start, point, maturity=maturity)
+    remaining = day_count(convention, point, period_end, maturity=maturity)
+    if elapsed + remaining <= 0:
+        raise ValidationError(
+            f"coupon period {period_start}..{period_end} has no length under {convention.value}"
+        )
+    return Fraction(elapsed, elapsed + remaining)

@@ -157,3 +157,23 @@ def test_year_fraction_close_to_actual_over_365(convention: DayCount, a: date, g
     assert yf >= 0
     # Every convention is within 1.5% (plus a few days of month-end slack) of ACT/365.
     assert abs(float(yf) - gap / 365) <= 0.015 * gap / 365 + 0.02
+
+
+def test_period_fraction_stays_in_unit_interval_in_leap_years() -> None:
+    # ACT/360 annual period over 2000 (366 days): Excel's A/E would give 365/360 > 1.
+    frac = period_fraction(
+        DayCount.ACT_360, date(2000, 1, 1), date(2000, 12, 31), date(2001, 1, 1), 1
+    )
+    assert frac == Fraction(365, 366)
+
+
+@pytest.mark.parametrize("convention", NON_ICMA)
+@given(start=dates, months=st.sampled_from([1, 3, 6, 12]), offset=st.integers(0, 400))
+def test_period_fraction_bounded(convention: DayCount, start: date, months: int,
+                                 offset: int) -> None:
+    from bondengine.dates import add_months
+
+    end = add_months(start, months)
+    point = min(start + timedelta(days=offset), end - timedelta(days=1))
+    frac = period_fraction(convention, start, point, end, 12 // months)
+    assert 0 <= frac < 1 or (frac == 1 and convention.is_thirty_360)
