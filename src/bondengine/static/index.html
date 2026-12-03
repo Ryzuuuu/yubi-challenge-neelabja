@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bond Pricing Engine</title>
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dee7; --bg:#f6f7f9; --accent:#2457c5;
+          --bad:#b42318; --ok:#067647; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+         color:var(--ink); background:var(--bg); }
+  header { padding:16px 24px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; color:var(--muted); }
+  main { display:grid; grid-template-columns: 360px 1fr; gap:20px; padding:20px 24px;
+         max-width:1300px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; }
+  h2 { font-size:14px; margin:0 0 12px; text-transform:uppercase; letter-spacing:.04em;
+       color:var(--muted); }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:7px 9px; border:1px solid var(--line);
+         border-radius:6px; font:inherit; background:#fff; }
+  textarea { font-family: ui-monospace, Consolas, monospace; font-size:12px; height:150px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button { margin-top:14px; width:100%; padding:9px; border:0; border-radius:6px;
+           background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  details { margin-top:12px; }
+  summary { cursor:pointer; color:var(--accent); font-size:13px; }
+  .metrics { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+             gap:10px; }
+  .metric { border:1px solid var(--line); border-radius:6px; padding:10px; }
+  .metric b { display:block; font-size:18px; font-variant-numeric: tabular-nums; }
+  .metric span { font-size:12px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
+  th { font-size:12px; color:var(--muted); font-weight:600; }
+  tr.past td { color:#9aa1ad; }
+  .error { color:var(--bad); white-space:pre-wrap; }
+  .note { color:var(--muted); font-size:12px; margin-top:8px; }
+  .tag { display:inline-block; padding:1px 6px; border-radius:4px; font-size:11px;
+         background:#eef2fb; color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bond Pricing Engine</h1>
+  <p>Price a bond from its yield, or solve the yield from a price. Cash flows are built from
+     the term sheet's conventions; Indian presets follow SEBI and RBI rules.</p>
+</header>
+<main>
+  <section>
+    <h2>Term sheet</h2>
+    <label for="market">Market convention</label>
+    <select id="market">
+      <option value="INR_CORPORATE">India corporate bond / NCD (SEBI Actual/Actual)</option>
+      <option value="INR_GSEC">India G-Sec (30/360, half-yearly)</option>
+      <option value="INR_TBILL">India T-bill (discount, ACT/365)</option>
+      <option value="US_TREASURY">US Treasury (ACT/ACT ICMA)</option>
+      <option value="EXCEL">Excel PRICE/YIELD compatible</option>
+    </select>
+    <div class="row">
+      <div><label for="issue">Issue date</label><input id="issue" type="date" value="2024-03-15"></div>
+      <div><label for="maturity">Maturity date</label><input id="maturity" type="date" value="2029-03-15"></div>
+    </div>
+    <div class="row">
+      <div><label for="coupon">Coupon (% p.a.)</label><input id="coupon" type="number" step="0.0001" value="7.95"></div>
+      <div><label for="frequency">Coupons per year</label>
+        <select id="frequency"><option>1</option><option selected>2</option><option>4</option>
+          <option>12</option><option value="0">0 (zero coupon)</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="face">Face value per bond</label><input id="face" type="number" value="100000"></div>
+      <div><label for="settle">Settlement date</label><input id="settle" type="date" value="2026-12-04"></div>
+    </div>
+    <div class="row">
+      <div><label for="mode">Solve for</label>
+        <select id="mode"><option value="price">Price from yield</option>
+          <option value="yield">Yield from clean price</option></select></div>
+      <div><label for="value" id="valueLabel">Yield (%)</label>
+        <input id="value" type="number" step="0.0001" value="7.10"></div>
+    </div>
+    <details>
+      <summary>Edit the full term sheet as JSON</summary>
+      <textarea id="json" spellcheck="false"></textarea>
+      <p class="note">Fields here override the form. Unknown fields are rejected, so a typo
+         fails loudly instead of being ignored.</p>
+    </details>
+    <button id="go">Calculate</button>
+    <p id="error" class="error"></p>
+  </section>
+
+  <section>
+    <h2>Result <span id="conv" class="tag"></span></h2>
+    <div class="metrics" id="metrics"><p class="note">Fill in the term sheet and press Calculate.</p></div>
+    <h2 style="margin-top:20px">Cash flows</h2>
+    <p class="note">Interest is computed to the scheduled date; the payment date moves to a
+       business day. Greyed rows were paid before settlement or belong to the holder of record.</p>
+    <table>
+      <thead><tr><th>#</th><th>Accrual period</th><th>Paid on</th><th>Rate</th>
+        <th>Coupon</th><th>Principal</th></tr></thead>
+      <tbody id="flows"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 4) => (x === null || x === undefined) ? "-" :
+  Number(x).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function formTermsheet() {
+  const freq = Number($("frequency").value);
+  const ts = {
+    id: "UI-BOND", market: $("market").value, issue_date: $("issue").value,
+    maturity_date: $("maturity").value, frequency: freq,
+    coupon_rate: freq === 0 ? 0 : (Number($("coupon").value) / 100).toFixed(8),
+    face_value: Number($("face").value),
+  };
+  if ($("market").value === "INR_TBILL") { delete ts.frequency; delete ts.coupon_rate; }
+  return ts;
+}
+
+function syncJson() { $("json").value = JSON.stringify(formTermsheet(), null, 2); }
+["market", "issue", "maturity", "coupon", "frequency", "face"].forEach(id =>
+  $(id).addEventListener("change", syncJson));
+$("mode").addEventListener("change", () => {
+  const price = $("mode").value === "price";
+  $("valueLabel").textContent = price ? "Yield (%)" : "Clean price (per 100)";
+  $("value").value = price ? "7.10" : "101.25";
+});
+syncJson();
+
+async function calculate() {
+  $("error").textContent = "";
+  $("go").disabled = true;
+  let ts;
+  try { ts = JSON.parse($("json").value); } catch (e) {
+    $("error").textContent = "Term sheet JSON is not valid: " + e.message;
+    $("go").disabled = false; return;
+  }
+  const body = { termsheet: ts, settlement_date: $("settle").value };
+  const v = Number($("value").value);
+  if ($("mode").value === "price") body.yield = v / 100; else body.clean_price = v;
+  try {
+    const r = await fetch("/v1/price", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json();
+    if (!r.ok) {
+      const problems = data.problems || (data.detail || []).map(d => d.msg || JSON.stringify(d));
+      $("error").textContent = problems.join("\n"); return;
+    }
+    render(data);
+  } catch (e) { $("error").textContent = "Request failed: " + e.message; }
+  finally { $("go").disabled = false; }
+}
+
+function render(d) {
+  $("conv").textContent = `${d.conventions.day_count} · ${d.conventions.yield_convention} · ${d.conventions.calendar}`;
+  const m = [
+    ["Clean price", fmt(d.clean)], ["Dirty price", fmt(d.dirty)], ["Accrued (per 100)", fmt(d.accrued)],
+    ["Yield", fmt(d.yield * 100, 4) + " %"], ["Macaulay duration", fmt(d.risk.macaulay_duration, 3) + " y"],
+    ["Modified duration", fmt(d.risk.modified_duration, 3)], ["Convexity", fmt(d.risk.convexity, 2)],
+    ["DV01 (per 100)", fmt(d.risk.dv01, 5)], ["Settlement amount / bond", fmt(d.settlement_amount_per_bond, 2)],
+    ["Days accrued", d.accrued_interest.elapsed_days + (d.accrued_interest.ex_interest ? " (ex-interest)" : "")],
+  ];
+  $("metrics").innerHTML = m.map(([k, v]) => `<div class="metric"><b>${v}</b><span>${k}</span></div>`).join("");
+  $("flows").innerHTML = d.flows.map((f, i) =>
+    `<tr class="${i < d.first_buyer_flow ? "past" : ""}"><td>${i + 1}</td>
+     <td>${f.accrual_start} → ${f.accrual_end}${f.regular ? "" : " (stub)"}</td>
+     <td style="text-align:left">${f.payment_date}</td><td>${fmt(Number(f.rate) * 100, 3)}%</td>
+     <td>${fmt(f.coupon, 2)}</td><td>${fmt(f.principal, 2)}</td></tr>`).join("");
+}
+$("go").addEventListener("click", calculate);
+</script>
+</body>
+</html>
