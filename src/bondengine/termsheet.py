@@ -87,6 +87,7 @@ class TermSheet:
     final_period_simple: bool = False
     currency: str = "INR"
     market: str = "CUSTOM"
+    rating: str = "NR"  # credit bucket for peer comparisons (SOV, AAA, AA+, ...), not pricing
 
     def __post_init__(self) -> None:
         problems = _validate(self)
@@ -130,6 +131,8 @@ def _validate(ts: TermSheet) -> list[str]:  # noqa: PLR0912 - one flat list of i
     p: list[str] = []
     if not ts.id or not ts.id.strip():
         p.append("id must be a non-empty string")
+    if not ts.rating:
+        p.append("rating must be a non-empty label (use NR when unrated)")
     if ts.issue_date >= ts.maturity_date:
         p.append(f"issue_date {ts.issue_date} must be before maturity_date {ts.maturity_date}")
     if ts.frequency not in VALID_FREQUENCIES:
@@ -374,6 +377,8 @@ def termsheet_from_dict(raw: dict[str, Any]) -> TermSheet:
         kwargs["calendar"] = str(merged["calendar"])
     if "currency" in merged:
         kwargs["currency"] = str(merged["currency"])
+    if "rating" in merged:
+        kwargs["rating"] = str(merged["rating"]).strip().upper()
 
     try:
         kwargs["coupon_steps"] = tuple(
