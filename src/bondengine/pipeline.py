@@ -481,7 +481,8 @@ def format_summary(s: dict[str, Any]) -> str:
     for v in s["valuations"]:
         stat = v["status"] if v["status"] in ("PRICED", "MATURED") else v["status"].split(":")[0]
         if v["status"] == "PRICED":
-            z = "" if v["z_spread_bp"] is None else f"{v['z_spread_bp']:.1f}"
+            # + 0.0 turns a rounded -0.0 into 0.0
+            z = "" if v["z_spread_bp"] is None else f"{round(v['z_spread_bp'], 1) + 0.0:.1f}"
             lines.append(f"{v['id']:<22}{stat:<10}{v['source']:<22}{v['clean']:>10.4f}"
                          f"{v['yield'] * 100:>9.4f}{z:>8}{v['modified_duration']:>8.3f}")
         else:
