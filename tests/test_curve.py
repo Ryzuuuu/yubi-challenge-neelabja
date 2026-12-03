@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from datetime import date
+from itertools import pairwise
 
 import pytest
 from hypothesis import given
@@ -50,7 +51,7 @@ def test_discount_factors_decrease_with_positive_rates() -> None:
     curve = bootstrap(AS_OF, GSEC_PAR)
     grid = [i / 12 for i in range(1, 12 * 40)]
     dfs = [curve.discount(t) for t in grid]
-    assert all(b < a for a, b in zip(dfs, dfs[1:], strict=False))
+    assert all(b < a for a, b in pairwise(dfs))
     assert curve.discount(0) == 1.0
     assert curve.forward_rate(5, 6) > 0
 

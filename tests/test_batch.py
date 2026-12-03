@@ -22,7 +22,8 @@ def test_batch_prices_match_scalar(universe: tuple[list, np.ndarray]) -> None:  
     contexts, yields = universe
     book = compile_book(contexts)
     batch = price_batch(book, yields)
-    scalar = np.array([price_from_yield(c, float(y)).clean for c, y in zip(contexts, yields)])
+    scalar = np.array([price_from_yield(c, float(y)).clean
+                       for c, y in zip(contexts, yields, strict=True)])
     np.testing.assert_allclose(batch, scalar, rtol=1e-12, atol=1e-10)
 
 
@@ -32,7 +33,7 @@ def test_batch_slopes_match_finite_differences(universe: tuple[list, np.ndarray]
     _, slope = dirty_and_slope(book, yields)
     h = 1e-6
     fd = np.array([(dirty_price(c, y + h) - dirty_price(c, y - h)) / (2 * h)
-                   for c, y in zip(contexts, yields.tolist())])
+                   for c, y in zip(contexts, yields.tolist(), strict=True)])
     np.testing.assert_allclose(slope, fd, rtol=1e-5, atol=1e-6)
 
 

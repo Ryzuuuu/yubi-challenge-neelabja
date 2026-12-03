@@ -24,6 +24,7 @@ from bondengine.schedule import DECIMAL_PRECISION, build_schedule
 from bondengine.termsheet import CouponBasis, TermSheet, YieldConvention
 
 from .conftest import settle_inside, term_sheets
+from .test_pricing_parity import sebi_xyz
 
 fractions = st.floats(min_value=0.0, max_value=0.999)
 yields = st.floats(min_value=-0.03, max_value=0.60)
@@ -141,8 +142,6 @@ def test_pricing_is_deterministic(ts: TermSheet, frac: float, y: float) -> None:
 
 
 def test_discount_times_are_positive_and_increasing() -> None:
-    from .test_pricing_parity import sebi_xyz
-
     ctx = build_context(sebi_xyz(), date(2022, 1, 10))
     assert ctx.t_simple == ()  # only computed for SIMPLE-yield bonds
     for times in (ctx.t_periodic, ctx.t_actual):

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from itertools import pairwise
 
 from .calendars import get_calendar
 from .dates import add_months, is_month_end
@@ -191,7 +192,7 @@ def build_schedule(ts: TermSheet) -> Schedule:
             outstanding = Decimal(0) if is_last else outstanding - principal
             start = end
 
-    for prev, cur in zip(flows, flows[1:], strict=False):
+    for prev, cur in pairwise(flows):
         if cur.payment_date <= prev.payment_date:
             raise ValidationError(
                 f"{ts.id}: payment dates {prev.payment_date} and {cur.payment_date} collide "

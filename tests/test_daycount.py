@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from bondengine.dates import add_months
 from bondengine.daycount import (
     DayCount,
     day_count,
@@ -35,7 +36,7 @@ ISDA_MEMO_CASES = [
 
 @pytest.mark.parametrize(("start", "end", "rs", "re", "freq", "isda", "icma", "afb"),
                          ISDA_MEMO_CASES)
-def test_act_act_family_matches_isda_memo(
+def test_act_act_family_matches_isda_memo(  # noqa: PLR0917 - one argument per table column
     start: date, end: date, rs: date, re: date, freq: int,
     isda: Fraction, icma: Fraction, afb: Fraction,
 ) -> None:
@@ -171,8 +172,6 @@ def test_period_fraction_stays_in_unit_interval_in_leap_years() -> None:
 @given(start=dates, months=st.sampled_from([1, 3, 6, 12]), offset=st.integers(0, 400))
 def test_period_fraction_bounded(convention: DayCount, start: date, months: int,
                                  offset: int) -> None:
-    from bondengine.dates import add_months
-
     end = add_months(start, months)
     point = min(start + timedelta(days=offset), end - timedelta(days=1))
     frac = period_fraction(convention, start, point, end, 12 // months)

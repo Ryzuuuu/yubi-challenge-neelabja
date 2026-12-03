@@ -5,15 +5,15 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from itertools import pairwise
 from typing import Any
 
 import pytest
 from hypothesis import given
 
 from bondengine.calendars import get_calendar
-from bondengine.schedule import DECIMAL_PRECISION
 from bondengine.errors import ValidationError
-from bondengine.schedule import build_schedule, settlement_date
+from bondengine.schedule import DECIMAL_PRECISION, build_schedule, settlement_date
 from bondengine.termsheet import TermSheet, termsheet_from_dict
 
 from .conftest import term_sheets
@@ -192,7 +192,7 @@ def _check_schedule_invariants(ts: TermSheet) -> None:
     cal = get_calendar(ts.calendar)
     assert flows[0].accrual_start == ts.issue_date
     assert flows[-1].accrual_end == ts.maturity_date
-    for prev, cur in zip(flows, flows[1:], strict=False):
+    for prev, cur in pairwise(flows):
         assert cur.accrual_start == prev.accrual_end  # contiguous, no gaps or overlaps
         assert cur.payment_date > prev.payment_date
     for f in flows:

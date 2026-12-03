@@ -108,7 +108,7 @@ def _cmd_stress(args: argparse.Namespace) -> int:
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:  # pragma: no cover - starts a server
-    import uvicorn
+    import uvicorn  # noqa: PLC0415 - imported only when serving, keeps every other command fast
 
     _load_calendar(args.calendar)
     uvicorn.run("bondengine.api:app", host=args.host, port=args.port, log_level="info")

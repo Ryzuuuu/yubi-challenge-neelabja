@@ -6,7 +6,7 @@ import math
 import random
 from datetime import datetime, timedelta
 
-from bondengine.marketdata import QuoteCheck, Quote, Rejection, validate_quotes
+from bondengine.marketdata import Quote, QuoteCheck, Rejection, validate_quotes
 
 AS_OF = datetime(2025, 1, 15, 17, 0)
 KNOWN = {f"B{i}" for i in range(10)}
