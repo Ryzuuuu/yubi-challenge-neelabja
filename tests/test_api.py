@@ -25,6 +25,11 @@ def test_ui_served() -> None:
     assert "Bond Pricing Engine" in r.text
 
 
+def test_ui_assets_served() -> None:
+    assert "/v1/price" in client.get("/static/app.js").text
+    assert client.get("/static/style.css").status_code == 200
+
+
 def test_price_then_yield_round_trip() -> None:
     r = client.post("/v1/price", json={"termsheet": GSEC, "settlement_date": "2026-12-04",
                                        "yield": 0.0705})

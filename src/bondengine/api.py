@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -29,6 +30,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="Bond Pricing Engine", version=__version__,
               description="Deterministic bond pricing with Indian market conventions.")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")  # style.css, app.js
 
 
 class ScheduleRequest(BaseModel):

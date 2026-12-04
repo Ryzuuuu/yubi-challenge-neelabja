@@ -39,7 +39,7 @@ thousand yields per second on one core (a laptop and a GitHub runner respectivel
 | 🧮 **Robust solver** | Safeguarded Newton with a bracket, so it never diverges |
 | 📈 **Curves & spreads** | Zero curve bootstrapped from par yields, Z-spread, matrix pricing |
 | 📊 **Demand** | Price elasticity of investor demand from a book-building order book |
-| ✅ **Proven** | 224 tests: Excel/SEBI parity, Hypothesis properties, 148 runtime invariants |
+| ✅ **Proven** | 225 tests: Excel/SEBI parity, Hypothesis properties, 148 runtime invariants |
 | 🔁 **Reproducible** | Pinned image and hashes; identical digest on Linux, Windows and macOS |
 | 🖥️ **Dashboard** | Tenor web UI: pricing, curve, rate shocks, risk and cash flows |
 
@@ -167,7 +167,7 @@ Docker runs agree, and that Linux, Windows and macOS all produce the digest abov
 ## Other commands
 
 ```bash
-make test          # 224 tests: unit, Excel/SEBI parity, Hypothesis properties, end to end
+make test          # 225 tests: unit, Excel/SEBI parity, Hypothesis properties, end to end
 make lint          # ruff
 make typecheck     # mypy --strict
 make docker-test   # the test suite inside the pinned image
@@ -325,8 +325,8 @@ invariant list and edge cases) is in [docs/DESIGN.md](docs/DESIGN.md).
 ## Repository layout
 
 ```
-src/bondengine/     engine modules and static/index.html (web UI)
-tests/              224 tests
+src/bondengine/     engine modules; static/ = Tenor UI (index.html, style.css, app.js)
+tests/              225 tests
 data/sample/        sample run: term sheets, quotes, par curve, issuance book, run.json
 data/calendars/     Indian banking calendar
 data/examples/      single-bond term sheets for the CLI

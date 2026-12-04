@@ -28,9 +28,14 @@ checks the other (they agree to 6e-14).
 
 ## 3. UI Design
 
-A web page (`make serve`): term-sheet form with market presets, a JSON editor that
-rejects unknown fields, metric cards, and a cash-flow table greying out flows the buyer
-will not receive. The CLI and REST API list every input problem at once.
+**Tenor**, a web dashboard (`make serve`). It is plain HTML, CSS and JavaScript in `src/bondengine/static/`, and every number comes from `POST /v1/price`:
+* Term-sheet form with market presets, price from yield or yield from price, live recalculation, and a JSON editor that rejects unknown fields.
+* KPI cards, a pricing breakdown, and a price–yield curve built from 13 engine prices across ±300 bp.
+* A draggable rate slider that splits each move into duration and convexity, in ₹ per bond.
+* A settlement-date slider that shows accrued interest resetting, going negative ex-interest, and pull to par.
+* Rate-shock table, cash-flow donut, risk meter, cash-flow timeline, and a schedule with CSV export.
+
+The CLI and REST API list every input problem at once; the UI shows them and greys out stale results.
 
 ## 4. System Architecture & Technical Approach
 
