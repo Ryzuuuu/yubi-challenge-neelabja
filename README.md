@@ -81,6 +81,10 @@ $env:PYTHONPATH="src"
 </tr>
 <tr>
 <td><b>Validation:</b> every problem reported at once<br><img src="docs/screenshots/08-validation-error.png" alt="validation"></td>
+<td><b>Edited inputs</b> are flagged until you press Calculate<br><img src="docs/screenshots/10-edited-state.png" alt="edited"></td>
+</tr>
+<tr>
+<td><b>Empty state</b> before the first calculation<br><img src="docs/screenshots/00-empty-state.png" alt="empty"></td>
 <td><b>Responsive</b> on mobile<br><img src="docs/screenshots/09-mobile.png" alt="mobile" width="60%"></td>
 </tr>
 </table>

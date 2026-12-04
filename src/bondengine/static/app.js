@@ -8,7 +8,7 @@
 //   4. Panels             KPI cards, breakdown, scenarios, donut, risk, schedule
 //   5. Charts             cash-flow bars and price–yield curve (plain SVG)
 //   6. Sliders            rate-shock slider and settlement time travel
-//   7. Wiring             events: typing, Enter, buttons, CSV export
+//   7. Wiring             events: edits mark results out of date; only Calculate/Enter re-price
 
 /* ---------- 1. Helpers ---------- */
 const $ = (id) => document.getElementById(id);
@@ -64,13 +64,14 @@ function setMode(m) {
   $("valueLabel").textContent = m === "price" ? "Yield (% p.a.)" : "Clean price (per 100 face)";
   // Keep the bond the same: show the current yield or price as the starting value.
   if (state.result) $("value").value = m === "price" ? (state.result.yield * 100).toFixed(4) : num(state.result.clean).toFixed(4);
+  markDirty();
 }
 function loadPreset(key) {
   const p = PRESETS[key];
   FIELDS.forEach((id) => { $(id).value = p[id]; });
   mode = "price"; setMode("price"); $("value").value = p.y;
   document.querySelectorAll("#presets button").forEach((b) => b.classList.toggle("on", b.dataset.p === key));
-  syncJson(); calculate();
+  syncJson(); markDirty();
 }
 
 /* ---------- 3. Calculate ---------- */
@@ -86,6 +87,8 @@ async function calculate() {
 
     const d = await priceApi(body);
     state = { ts, result: d };
+    document.body.classList.remove("empty", "dirty");
+    $("status").textContent = "Up to date"; $("status").className = "chip ok";
     renderPanels(d, ts);
     drawBars(d);
     setupTimeSlider(ts, d);
@@ -304,14 +307,16 @@ function onTimeSlide() {
 }
 
 /* ---------- 7. Wiring ---------- */
-let liveTimer = null;
-const recalcSoon = () => { clearTimeout(liveTimer); liveTimer = setTimeout(calculate, 120); };
-
-FIELDS.forEach((id) => $(id).addEventListener("input", () => { syncJson(); recalcSoon(); }));
-["settle", "value"].forEach((id) => $(id).addEventListener("input", recalcSoon));
-$("json").addEventListener("input", recalcSoon);
-$("mPrice").onclick = () => { setMode("price"); calculate(); };
-$("mYield").onclick = () => { setMode("yield"); calculate(); };
+// Editing never re-prices by itself: it only marks the results as out of date.
+function markDirty() {
+  if (!state.result) return;                       // nothing calculated yet
+  document.body.classList.add("dirty");
+  $("status").textContent = "Edited"; $("status").className = "chip dirty";
+}
+FIELDS.forEach((id) => $(id).addEventListener("input", () => { syncJson(); markDirty(); }));
+["settle", "value", "json"].forEach((id) => $(id).addEventListener("input", markDirty));
+$("mPrice").onclick = () => setMode("price");
+$("mYield").onclick = () => setMode("yield");
 $("presets").addEventListener("click", (e) => { if (e.target.dataset.p) loadPreset(e.target.dataset.p); });
 $("go").addEventListener("click", calculate);
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") { e.preventDefault(); calculate(); } });
@@ -340,5 +345,4 @@ $("csv").onclick = () => {
   a.download = "tenor-cashflows.csv"; a.click();
 };
 
-syncJson();
-calculate();
+syncJson();   // nothing is priced until the user presses Calculate

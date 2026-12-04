@@ -29,7 +29,7 @@ checks the other (they agree to 6e-14).
 ## 3. UI Design
 
 **Tenor**, a web dashboard (`make serve`). It is plain HTML, CSS and JavaScript in `src/bondengine/static/`, and every number comes from `POST /v1/price`:
-* Term-sheet form with market presets, price from yield or yield from price, live recalculation, and a JSON editor that rejects unknown fields.
+* Term-sheet form with market presets, price from yield or yield from price, explicit Calculate (edited inputs are flagged until re-priced), and a JSON editor that rejects unknown fields.
 * KPI cards, a pricing breakdown, and a price–yield curve built from 13 engine prices across ±300 bp.
 * A draggable rate slider that splits each move into duration and convexity, in ₹ per bond.
 * A settlement-date slider that shows accrued interest resetting, going negative ex-interest, and pull to par.
