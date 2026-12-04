@@ -1,4 +1,6 @@
-# High-Precision Bond Pricing Engine
+<p align="center"><img src="docs/banner.svg" alt="Tenor" width="100%"></p>
+
+# Tenor: a high-precision bond pricing engine
 
 Problem 1 of the Yubi Engineering Campus Challenge.
 
@@ -9,7 +11,96 @@ estimates the price elasticity of investor demand from a book-building order boo
 A vectorised batch path prices 1–2.4 million bonds per second and solves 55–134
 thousand yields per second on one core (a laptop and a GitHub runner respectively).
 
-[![ci](https://github.com/Ryzuuuu/yubi-challenge-neelabja/actions/workflows/ci.yml/badge.svg)](https://github.com/Ryzuuuu/yubi-challenge-neelabja/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/Ryzuuuu/yubi-challenge-neelabja/actions/workflows/ci.yml"><img src="https://github.com/Ryzuuuu/yubi-challenge-neelabja/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
+  <img src="https://img.shields.io/badge/python-3.11-0f766e?logo=python&logoColor=white" alt="python">
+  <img src="https://img.shields.io/badge/FastAPI-API-14b8a6?logo=fastapi&logoColor=white" alt="fastapi">
+  <img src="https://img.shields.io/badge/arithmetic-Decimal%20%2F%20Fraction-6366f1" alt="decimal">
+  <img src="https://img.shields.io/badge/docker-make%20run-0369a1?logo=docker&logoColor=white" alt="docker">
+</p>
+
+<p align="center">
+  <a href="#-highlights">Highlights</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-screenshots">Screenshots</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#execution-flow-of-make-run">Flow</a> ·
+  <a href="#correctness">Correctness</a> ·
+  <a href="#repository-layout">Structure</a>
+</p>
+
+## ✨ Highlights
+
+| | |
+|---|---|
+| 🎯 **Exact** | Money in `Decimal`, day counts as exact `Fraction`s, rounded to paise only at settlement |
+| 🇮🇳 **Indian market rules** | SEBI Actual/Actual, G-Sec 30/360, T-bills, NSE holiday calendar, ex-interest |
+| ⚡ **Fast** | Vectorised NumPy batch: 1–2.4 M prices/s and 55–134 k yields/s on one core |
+| 🧮 **Robust solver** | Safeguarded Newton with a bracket, so it never diverges |
+| 📈 **Curves & spreads** | Zero curve bootstrapped from par yields, Z-spread, matrix pricing |
+| 📊 **Demand** | Price elasticity of investor demand from a book-building order book |
+| ✅ **Proven** | 224 tests: Excel/SEBI parity, Hypothesis properties, 148 runtime invariants |
+| 🔁 **Reproducible** | Pinned image and hashes; identical digest on Linux, Windows and macOS |
+| 🖥️ **Dashboard** | Tenor web UI: pricing, curve, rate shocks, risk and cash flows |
+
+## 🚀 Quick start
+
+```bash
+git clone https://github.com/Ryzuuuu/yubi-challenge-neelabja.git
+cd yubi-challenge-neelabja
+make run                      # full pipeline in Docker; results in ./out
+make serve                    # Tenor dashboard on http://127.0.0.1:8000
+```
+
+<details>
+<summary><b>No Docker or make?</b> (plain Python 3.11, Windows PowerShell shown)</summary>
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --require-hashes --no-deps -r requirements-dev.lock
+$env:PYTHONPATH="src"
+.\.venv\Scripts\python.exe -m bondengine run --config data/sample/run.json --out out   # pipeline
+.\.venv\Scripts\python.exe -m bondengine serve                                        # dashboard
+.\.venv\Scripts\python.exe -m pytest -q                                               # tests
+```
+</details>
+
+## 📸 Screenshots
+
+<p align="center"><img src="docs/screenshots/01-dashboard.png" alt="Tenor dashboard" width="100%"></p>
+<p align="center"><sub>Tenor dashboard: a 7.95% NCD priced at a 7.10% yield</sub></p>
+
+<table>
+<tr>
+<td width="50%"><b>Price–yield curve with a draggable rate slider</b><br><img src="docs/screenshots/03-curve-breakdown.png" alt="curve"></td>
+<td width="50%"><b>Rate shocks, cash-flow mix and rate risk</b><br><img src="docs/screenshots/04-risk-panels.png" alt="risk"></td>
+</tr>
+<tr>
+<td><b>Yield from price</b> (solver mode)<br><img src="docs/screenshots/06-yield-from-price.png" alt="yield from price"></td>
+<td><b>10-year G-Sec</b> (30/360, half-yearly)<br><img src="docs/screenshots/07-gsec-10y.png" alt="gsec"></td>
+</tr>
+<tr>
+<td><b>Validation:</b> every problem reported at once<br><img src="docs/screenshots/08-validation-error.png" alt="validation"></td>
+<td><b>Responsive</b> on mobile<br><img src="docs/screenshots/09-mobile.png" alt="mobile" width="60%"></td>
+</tr>
+</table>
+
+<p><b>Cash-flow timeline with the settlement time-travel slider</b></p>
+<img src="docs/screenshots/05-cashflow-timeline.png" alt="timeline" width="100%">
+
+<details><summary><b>Full page</b></summary><img src="docs/screenshots/02-full-page.png" alt="full page"></details>
+
+| Panel | What it shows |
+|---|---|
+| Term sheet | Market convention, dates, coupon, face value; price from yield or yield from price; full JSON editor |
+| KPI cards | Clean price, YTM, modified duration, settlement amount per bond |
+| Price–yield curve | Dirty price across ±300 bp. **Drag the slider or the chart**: a live insight splits the move into duration and convexity, in ₹ per bond |
+| Rate-shock scenarios | Price change for −200 … +200 bp parallel shifts |
+| Remaining cash flows | Coupon vs principal still owed to the buyer |
+| Interest-rate risk | Macaulay duration vs time to maturity, DV01, loss per bond for +1 bp |
+| Timeline (time travel) | **Drag the settlement date**: accrued interest builds and resets each coupon, goes negative ex-interest, and the clean price pulls to par |
+| Schedule | Every coupon and principal payment |
+
 
 ## Run it (one command)
 
@@ -106,6 +197,40 @@ Engine errors return HTTP 422 listing every validation problem, not just the fir
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  IN[/"JSON / CSV<br>term sheets, quotes,<br>par curve, order book"/] --> IO[io<br>strict parsing]
+  IO --> TS[TermSheet<br>frozen, validated]
+  subgraph core[Core engine]
+    direction TB
+    CAL[dates · calendars · daycount] --> SCH[schedule<br>cash flows]
+    SCH --> PR[pricing<br>price ⇄ yield, risk]
+    SCH --> CU[curve<br>bootstrap, Z-spread]
+    SCH --> BA[batch<br>NumPy solver]
+    MD[marketdata<br>quote checks] --> CU
+  end
+  TS --> SCH
+  PR & CU & BA --> PL[pipeline<br>invariants · benchmarks · digest]
+  DE[demand<br>elasticity] --> PL
+  PL --> CLI[cli] & API[FastAPI + Tenor UI] & OUT[(./out<br>CSV + JSON)]
+```
+
+```mermaid
+sequenceDiagram
+  participant U as Browser (Tenor)
+  participant A as FastAPI /v1/price
+  participant E as Engine
+  U->>A: term sheet + settlement + yield or price
+  A->>E: validate (all errors at once)
+  E->>E: schedule → accrued → price / Newton yield → risk
+  E-->>A: prices, risk, flows
+  A-->>U: JSON → KPI cards, curve, charts
+  U->>A: 13 parallel calls at ±300 bp
+  A-->>U: price–yield curve and rate-shock table
+```
+
+<details><summary>Text diagram</summary>
+
 ```
  JSON / CSV ──► io (strict parsing) ──► TermSheet (frozen, validated)
                                              │
@@ -124,6 +249,8 @@ Engine errors return HTTP 422 listing every validation problem, not just the fir
               │                              │                             │
              cli                     api + static UI                 demand (elasticity)
 ```
+
+</details>
 
 Each box is one module in `src/bondengine/`. Lower layers never import upper ones.
 

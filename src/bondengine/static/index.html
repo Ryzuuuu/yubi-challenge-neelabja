@@ -3,177 +3,383 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bond Pricing Engine</title>
+<title>Tenor · Bond Pricing Engine</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314b8a6'/%3E%3Cpath d='M7 22c4-1 6-12 9-12s5 8 9 6' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dee7; --bg:#f6f7f9; --accent:#2457c5;
-          --bad:#b42318; --ok:#067647; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
-         color:var(--ink); background:var(--bg); }
-  header { padding:16px 24px; background:#fff; border-bottom:1px solid var(--line); }
-  header h1 { margin:0; font-size:18px; }
-  header p { margin:4px 0 0; color:var(--muted); }
-  main { display:grid; grid-template-columns: 360px 1fr; gap:20px; padding:20px 24px;
-         max-width:1300px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; }
-  h2 { font-size:14px; margin:0 0 12px; text-transform:uppercase; letter-spacing:.04em;
-       color:var(--muted); }
-  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
-  input, select, textarea { width:100%; padding:7px 9px; border:1px solid var(--line);
-         border-radius:6px; font:inherit; background:#fff; }
-  textarea { font-family: ui-monospace, Consolas, monospace; font-size:12px; height:150px; }
-  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  button { margin-top:14px; width:100%; padding:9px; border:0; border-radius:6px;
-           background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
-  button:disabled { opacity:.6; cursor:wait; }
-  details { margin-top:12px; }
-  summary { cursor:pointer; color:var(--accent); font-size:13px; }
-  .metrics { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-             gap:10px; }
-  .metric { border:1px solid var(--line); border-radius:6px; padding:10px; }
-  .metric b { display:block; font-size:18px; font-variant-numeric: tabular-nums; }
-  .metric span { font-size:12px; color:var(--muted); }
-  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; }
-  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; }
-  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
-  th { font-size:12px; color:var(--muted); font-weight:600; }
-  tr.past td { color:#9aa1ad; }
-  .error { color:var(--bad); white-space:pre-wrap; }
-  .note { color:var(--muted); font-size:12px; margin-top:8px; }
-  .tag { display:inline-block; padding:1px 6px; border-radius:4px; font-size:11px;
-         background:#eef2fb; color:var(--accent); }
+:root{
+  --ink:#10221f; --ink2:#2f4a45; --mute:#6b807b; --line:#dde7e3; --bg:#ecf2ef; --card:#f8fbf9; --field:#f1f6f3;
+  --brand:#0f766e; --brand2:#14b8a6; --brandSoft:#e6f6f4; --accent:#2f6690; --accentSoft:#e3edf4;
+  --gold:#d97706; --goldSoft:#fef6e7; --red:#dc2626; --redSoft:#fdecec; --green:#059669;
+  --shadow:0 1px 0 rgba(16,34,31,.04),0 6px 18px -12px rgba(16,34,31,.18); --r:14px;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{font:14px/1.55 "Inter","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.serif{font-family:"Fraunces",Georgia,serif;font-optical-sizing:auto}
+.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+header{position:sticky;top:0;z-index:5;background:#0e2a27;color:#fff;border-bottom:3px solid var(--brand2)}
+.bar{max-width:1320px;margin:auto;display:flex;align-items:center;gap:14px;padding:14px 24px}
+.logo{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--brand2)}
+.brand h1{font:600 26px/1 "Fraunces",Georgia,serif;margin:0 0 4px;letter-spacing:-.01em}.brand p{margin:0;font-size:12.5px;color:#a9c4bd;letter-spacing:.01em}
+.spacer{flex:1}
+.pill{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#d6e2ee}
+.dot{width:8px;height:8px;border-radius:50%;background:#f59e0b}.dot.up{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.18)}
+.tag{font-size:11px;padding:4px 10px;border-radius:999px;background:rgba(20,184,166,.18);color:#99f6e4;border:1px solid rgba(20,184,166,.35)}
+main{max-width:1320px;margin:auto;padding:22px 24px 40px;display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.pad{padding:18px 20px}
+.h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.h h2{font:600 17px/1.2 "Fraunces",Georgia,serif;color:var(--ink);margin:0;letter-spacing:-.005em}
+.eyebrow{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:600;display:block;margin-bottom:2px}
+aside{position:sticky;top:86px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+label{font-size:12px;font-weight:600;color:var(--ink2)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid #d3e0db;border-radius:10px;padding:9px 11px;outline:none;transition:.15s;min-width:0;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(20,184,166,.15);background:var(--card)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#e1ebe7;border-radius:11px;padding:4px;margin:4px 0 12px}
+.seg button{border:0;background:transparent;font:inherit;font-weight:600;font-size:13px;color:var(--mute);padding:8px;border-radius:8px;cursor:pointer}
+.seg button.on{background:var(--card);color:var(--brand);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+details{margin:2px 0 14px}summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--accent)}
+textarea{width:100%;min-height:150px;margin-top:8px;font:12px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace}
+.go{width:100%;border:0;border-radius:11px;padding:12px;font:inherit;font-weight:700;color:#fff;cursor:pointer;background:var(--brand);letter-spacing:.02em;transition:.15s}
+.go:hover{background:#0b5f58}.go:disabled{opacity:.6;cursor:wait;transform:none}
+.err{display:none;white-space:pre-wrap;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--redSoft);color:var(--red);font-size:13px;border:1px solid #f8caca}
+.content{display:flex;flex-direction:column;gap:20px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kpi{padding:16px 18px;border-top:3px solid var(--c);position:relative;overflow:hidden}
+.kpi .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;margin-bottom:10px}
+.kpi span{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.kpi b{display:block;font:600 30px/1.15 "Fraunces",Georgia,serif;letter-spacing:-.02em;margin:4px 0 2px;color:var(--ink);font-variant-numeric:tabular-nums lining-nums}
+.kpi small{color:var(--mute);font-size:12px}
+.kpi::after{display:none;content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:var(--c);opacity:.07}
+.k1{--c:var(--brand)}.k1 .ic{background:var(--brandSoft);color:var(--brand)}.k2{--c:var(--accent)}.k2 .ic{background:var(--accentSoft);color:var(--accent)}
+.k3{--c:var(--gold)}.k3 .ic{background:var(--goldSoft);color:var(--gold)}.k4{--c:#0369a1}.k4 .ic{background:#e7f3fb;color:#0369a1}
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:20px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+dl{display:grid;grid-template-columns:1fr auto;margin:0}
+dt,dd{padding:10px 0;border-bottom:1px dashed var(--line);margin:0}dd{text-align:right;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;font-weight:500}
+dt{color:var(--ink2)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11px;font-weight:650;padding:3px 9px;border-radius:999px;background:var(--accentSoft);color:var(--accent)}
+.chip.warn{background:var(--goldSoft);color:var(--gold)}
+svg text{font:11px "Segoe UI",system-ui,sans-serif;fill:var(--mute)}
+.grid line{stroke:#e3ebe7}.axis{stroke:#b9c9c3}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:#0b1324;color:#fff;font-size:12px;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .1s;z-index:9;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+.scen td,.scen th{padding:8px 6px;text-align:right;border-bottom:1px solid #e6eeea}.scen th{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.scen th:first-child,.scen td:first-child{text-align:left}
+.pos{color:var(--green);font-weight:650}.neg{color:var(--red);font-weight:650}
+.meter{height:10px;border-radius:999px;background:#e1ebe7;overflow:hidden;margin:8px 0 6px}.meter i{display:block;height:100%;background:var(--brand2);border-radius:999px;transition:width .6s}
+.mini{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute)}.mini b{color:var(--ink)}
+.big{font:600 30px/1.1 "Fraunces",Georgia,serif;letter-spacing:-.02em;color:var(--red)}
+.tablewrap{max-height:360px;overflow:auto;border-radius:10px;border:1px solid var(--line)}
+.flows th{position:sticky;top:0;background:#eef4f1;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+.flows td{padding:9px 12px;border-bottom:1px solid #e6eeea}.flows td:nth-child(n+4),.flows th:nth-child(n+4){text-align:right}
+.flows tr:hover td{background:#eaf3ef}.flows tr.past td{color:#a3adbb}
+.badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--goldSoft);color:var(--gold);margin-left:6px}
+.fade{animation:fade .45s ease both}@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.slider{margin:12px 0 4px}
+.slider .top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--mute)}
+.slider .top b{font:600 15px "Fraunces",Georgia,serif;color:var(--ink)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;background:#dbe7e2;padding:0;border:0;margin:10px 0 2px;cursor:pointer;box-shadow:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--card);border:3px solid var(--brand);box-shadow:0 2px 6px rgba(16,34,31,.25);transition:transform .12s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--card);border:3px solid var(--brand)}
+.ticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mute)}
+.insight{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--brandSoft);border:1px solid #cfe7e1;font-size:13px;color:var(--ink2)}
+.insight svg{flex:none;margin-top:2px}.insight b{color:var(--ink)}
+.readout{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.readout div{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.readout span{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.readout b{font:600 18px "Fraunces",Georgia,serif;font-variant-numeric:tabular-nums lining-nums}
+svg.drag{cursor:ew-resize;touch-action:none}
+footer{max-width:1320px;margin:auto;padding:0 24px 30px;color:var(--mute);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media(max-width:1100px){main{grid-template-columns:1fr}aside{position:static}.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}.tag{display:none}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Bond Pricing Engine</h1>
-  <p>Price a bond from its yield, or solve the yield from a price. Cash flows are built from
-     the term sheet's conventions; Indian presets follow SEBI and RBI rules.</p>
-</header>
+<header><div class="bar">
+  <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 17c3-.6 4.5-9 7.5-9s4 6 7.5 4.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="12.5" r="2.4" fill="#fff"/><path d="M3 21h18" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+  <div class="brand"><h1>Tenor</h1><p>Bond pricing, yield &amp; risk · Indian and global fixed income</p></div>
+  <div class="spacer"></div>
+  <span class="tag">SEBI · RBI · ICMA conventions</span>
+</div></header>
+
 <main>
-  <section>
-    <h2>Term sheet</h2>
-    <label for="market">Market convention</label>
+<aside class="card pad">
+  <div class="h"><div><span class="eyebrow">Input</span><h2>Term sheet</h2></div><span class="chip">Live</span></div>
+  <div class="field"><label for="market">Market convention</label>
     <select id="market">
       <option value="INR_CORPORATE">India corporate bond / NCD (SEBI Actual/Actual)</option>
       <option value="INR_GSEC">India G-Sec (30/360, half-yearly)</option>
       <option value="INR_TBILL">India T-bill (discount, ACT/365)</option>
       <option value="US_TREASURY">US Treasury (ACT/ACT ICMA)</option>
       <option value="EXCEL">Excel PRICE/YIELD compatible</option>
-    </select>
-    <div class="row">
-      <div><label for="issue">Issue date</label><input id="issue" type="date" value="2024-03-15"></div>
-      <div><label for="maturity">Maturity date</label><input id="maturity" type="date" value="2029-03-15"></div>
-    </div>
-    <div class="row">
-      <div><label for="coupon">Coupon (% p.a.)</label><input id="coupon" type="number" step="0.0001" value="7.95"></div>
-      <div><label for="frequency">Coupons per year</label>
-        <select id="frequency"><option>1</option><option selected>2</option><option>4</option>
-          <option>12</option><option value="0">0 (zero coupon)</option></select></div>
-    </div>
-    <div class="row">
-      <div><label for="face">Face value per bond</label><input id="face" type="number" value="100000"></div>
-      <div><label for="settle">Settlement date</label><input id="settle" type="date" value="2026-12-04"></div>
-    </div>
-    <div class="row">
-      <div><label for="mode">Solve for</label>
-        <select id="mode"><option value="price">Price from yield</option>
-          <option value="yield">Yield from clean price</option></select></div>
-      <div><label for="value" id="valueLabel">Yield (%)</label>
-        <input id="value" type="number" step="0.0001" value="7.10"></div>
-    </div>
-    <details>
-      <summary>Edit the full term sheet as JSON</summary>
-      <textarea id="json" spellcheck="false"></textarea>
-      <p class="note">Fields here override the form. Unknown fields are rejected, so a typo
-         fails loudly instead of being ignored.</p>
-    </details>
-    <button id="go">Calculate</button>
-    <p id="error" class="error"></p>
-  </section>
+    </select></div>
+  <div class="row">
+    <div class="field"><label for="issue">Issue date</label><input id="issue" type="date" value="2024-03-15"></div>
+    <div class="field"><label for="maturity">Maturity date</label><input id="maturity" type="date" value="2029-03-15"></div>
+  </div>
+  <div class="row">
+    <div class="field"><label for="coupon">Coupon (% p.a.)</label><input id="coupon" type="number" step="0.0001" value="7.95"></div>
+    <div class="field"><label for="frequency">Coupons per year</label>
+      <select id="frequency"><option>1</option><option selected>2</option><option>4</option><option>12</option><option value="0">0 (zero coupon)</option></select></div>
+  </div>
+  <div class="row">
+    <div class="field"><label for="face">Face value (₹)</label><input id="face" type="number" value="100000"></div>
+    <div class="field"><label for="settle">Settlement date</label><input id="settle" type="date" value="2026-12-04"></div>
+  </div>
+  <div class="seg"><button id="mPrice" class="on" type="button">Price from yield</button><button id="mYield" type="button">Yield from price</button></div>
+  <div class="field"><label id="valueLabel" for="value">Yield (% p.a.)</label><input id="value" type="number" step="0.0001" value="7.10"></div>
+  <details><summary>Advanced: edit the full term sheet (JSON)</summary><textarea id="json" spellcheck="false"></textarea></details>
+  <button id="go" class="go" type="button">Calculate</button>
+  <div id="error" class="err"></div>
+</aside>
 
-  <section>
-    <h2>Result <span id="conv" class="tag"></span></h2>
-    <div class="metrics" id="metrics"><p class="note">Fill in the term sheet and press Calculate.</p></div>
-    <h2 style="margin-top:20px">Cash flows</h2>
-    <p class="note">Interest is computed to the scheduled date; the payment date moves to a
-       business day. Greyed rows were paid before settlement or belong to the holder of record.</p>
-    <table>
-      <thead><tr><th>#</th><th>Accrual period</th><th>Paid on</th><th>Rate</th>
-        <th>Coupon</th><th>Principal</th></tr></thead>
-      <tbody id="flows"></tbody>
-    </table>
-  </section>
+<section class="content">
+  <div class="kpis" id="kpis">
+    <div class="card kpi k1"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6"/></svg></div><span>Clean price</span><b class="num">—</b><small>per 100 face</small></div>
+    <div class="card kpi k2"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></svg></div><span>Yield to maturity</span><b class="num">—</b><small id="kY">annualised</small></div>
+    <div class="card kpi k3"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></div><span>Modified duration</span><b class="num">—</b><small>% price move per 1% yield</small></div>
+    <div class="card kpi k4"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg></div><span>Settlement amount</span><b class="num">—</b><small>per bond</small></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card pad fade">
+      <div class="h"><div><span class="eyebrow">Sensitivity</span><h2>Price–yield curve</h2></div><div class="legend"><span><i style="background:var(--brand2)"></i>Dirty price</span><span><i style="background:var(--accent)"></i>This bond</span></div></div>
+      <svg id="curve" viewBox="0 0 560 260" width="100%"></svg>
+      <div class="slider"><div class="top"><span>Drag the slider or the chart to move rates</span><span>Shift <b id="shockLbl" class="num">0 bp</b></span></div>
+        <input type="range" id="shock" min="-300" max="300" step="5" value="0" aria-label="Yield shift in basis points">
+        <div class="ticks"><span>−300 bp</span><span>−150</span><span>0</span><span>+150</span><span>+300 bp</span></div></div>
+      <div class="insight"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><div id="curveInsight">Move the slider to see how the price reacts.</div></div>
+    </div>
+    <div class="card pad fade">
+      <div class="h"><div><span class="eyebrow">Valuation</span><h2>Pricing breakdown</h2></div><div class="chips" id="conv"></div></div>
+      <dl id="breakdown" class="num"></dl>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card pad fade">
+      <div class="h"><div><span class="eyebrow">Stress</span><h2>Rate-shock scenarios</h2></div></div>
+      <table class="scen num"><thead><tr><th>Shift</th><th>Yield</th><th>Dirty</th><th>Change</th></tr></thead><tbody id="scen"><tr><td colspan="4">—</td></tr></tbody></table>
+    </div>
+    <div class="card pad fade">
+      <div class="h"><div><span class="eyebrow">Composition</span><h2>Remaining cash flows</h2></div></div>
+      <div style="display:flex;align-items:center;gap:16px"><svg id="donut" viewBox="0 0 120 120" width="120" height="120" style="flex:none"></svg>
+        <div id="donutLeg" style="font-size:13px;line-height:1.9"></div></div>
+    </div>
+    <div class="card pad fade">
+      <div class="h"><div><span class="eyebrow">Risk</span><h2>Interest-rate risk</h2></div></div>
+      <div class="mini"><span>Duration vs time to maturity</span><span id="ttm">—</span></div>
+      <div class="meter"><i id="durBar" style="width:0"></i></div>
+      <div class="mini"><span>Macaulay <b id="mac" class="num">—</b></span><span>DV01 <b id="dv" class="num">—</b></span></div>
+      <div style="margin-top:16px" class="mini"><span>Loss per bond if yields rise 1 bp</span></div>
+      <div class="big num" id="bpCost">—</div>
+    </div>
+  </div>
+
+  <div class="card pad fade">
+    <div class="h"><div><span class="eyebrow">Cash flows</span><h2>Timeline</h2></div><div class="legend"><span><i style="background:var(--brand2)"></i>Coupon</span><span><i style="background:var(--accent)"></i>Principal</span><span><i style="background:#cbd5e1"></i>Paid before settlement</span></div></div>
+    <svg id="bars" viewBox="0 0 900 200" width="100%"></svg>
+    <div class="slider"><div class="top"><span>Time travel: move the settlement date at a constant yield</span><span><b id="tLbl" class="num">—</b></span></div>
+      <input type="range" id="tSlide" min="0" max="100" step="1" value="0" aria-label="Settlement date"></div>
+    <div class="readout"><div><span>Clean</span><b id="tClean" class="num">—</b></div><div><span>Accrued</span><b id="tAcc" class="num">—</b></div><div><span>Dirty</span><b id="tDirty" class="num">—</b></div><div><span>Mod. duration</span><b id="tDur" class="num">—</b></div></div>
+    <div class="insight"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg><div id="tInsight">Drag to watch accrued interest build up and reset on each coupon date, and the clean price pull to par.</div></div>
+  </div>
+
+  <div class="card pad fade">
+    <div class="h"><div><span class="eyebrow">Detail</span><h2>Cash-flow schedule</h2></div><span class="chip" id="nflows">—</span></div>
+    <div class="tablewrap"><table class="flows num"><thead><tr><th>#</th><th>Accrual period</th><th>Payment date</th><th>Rate</th><th>Coupon</th><th>Principal</th></tr></thead><tbody id="flows"></tbody></table></div>
+  </div>
+</section>
 </main>
+<footer><span>Decimal / Fraction arithmetic · safeguarded Newton solver · property-tested</span><span>Tenor · Yubi Engineering Campus Challenge, Problem 1</span></footer>
+<div class="tip" id="tip"></div>
+
 <script>
 const $ = (id) => document.getElementById(id);
-const fmt = (x, d = 4) => (x === null || x === undefined) ? "-" :
+const fmt = (x, d = 4) => (x === null || x === undefined || Number.isNaN(Number(x))) ? "—" :
   Number(x).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+let mode = "price";
+const tip = $("tip");
+const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px"; };
+const hideTip = () => { tip.style.opacity = 0; };
+const sw = (c) => `<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-right:6px"></i>`;
 
 function formTermsheet() {
   const freq = Number($("frequency").value);
-  const ts = {
-    id: "UI-BOND", market: $("market").value, issue_date: $("issue").value,
-    maturity_date: $("maturity").value, frequency: freq,
-    coupon_rate: freq === 0 ? 0 : (Number($("coupon").value) / 100).toFixed(8),
-    face_value: Number($("face").value),
-  };
+  const ts = { id: "UI-BOND", market: $("market").value, issue_date: $("issue").value, maturity_date: $("maturity").value,
+    frequency: freq, coupon_rate: freq === 0 ? 0 : (Number($("coupon").value) / 100).toFixed(8), face_value: Number($("face").value) };
   if ($("market").value === "INR_TBILL") { delete ts.frequency; delete ts.coupon_rate; }
   return ts;
 }
-
-function syncJson() { $("json").value = JSON.stringify(formTermsheet(), null, 2); }
-["market", "issue", "maturity", "coupon", "frequency", "face"].forEach(id =>
-  $(id).addEventListener("change", syncJson));
-$("mode").addEventListener("change", () => {
-  const price = $("mode").value === "price";
-  $("valueLabel").textContent = price ? "Yield (%)" : "Clean price (per 100)";
-  $("value").value = price ? "7.10" : "101.25";
-});
+const syncJson = () => { $("json").value = JSON.stringify(formTermsheet(), null, 2); };
+["market","issue","maturity","coupon","frequency","face"].forEach(id => $(id).addEventListener("change", syncJson));
+function setMode(m) {
+  mode = m; $("mPrice").classList.toggle("on", m === "price"); $("mYield").classList.toggle("on", m === "yield");
+  $("valueLabel").textContent = m === "price" ? "Yield (% p.a.)" : "Clean price (per 100 face)";
+  $("value").value = m === "price" ? "7.10" : "101.25";
+}
+$("mPrice").onclick = () => setMode("price"); $("mYield").onclick = () => setMode("yield");
 syncJson();
 
+async function post(body) {
+  const r = await fetch("/v1/price", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json();
+  if (!r.ok) throw new Error((data.problems || (data.detail || []).map(d => d.msg || JSON.stringify(d))).join("\n"));
+  return data;
+}
+const showError = (m) => { $("error").textContent = m; $("error").style.display = m ? "block" : "none"; };
+
 async function calculate() {
-  $("error").textContent = "";
-  $("go").disabled = true;
-  let ts;
-  try { ts = JSON.parse($("json").value); } catch (e) {
-    $("error").textContent = "Term sheet JSON is not valid: " + e.message;
-    $("go").disabled = false; return;
-  }
-  const body = { termsheet: ts, settlement_date: $("settle").value };
-  const v = Number($("value").value);
-  if ($("mode").value === "price") body.yield = v / 100; else body.clean_price = v;
+  showError(""); $("go").disabled = true; $("go").textContent = "Calculating…";
   try {
-    const r = await fetch("/v1/price", { method: "POST",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const data = await r.json();
-    if (!r.ok) {
-      const problems = data.problems || (data.detail || []).map(d => d.msg || JSON.stringify(d));
-      $("error").textContent = problems.join("\n"); return;
-    }
-    render(data);
-  } catch (e) { $("error").textContent = "Request failed: " + e.message; }
-  finally { $("go").disabled = false; }
+    let ts; try { ts = JSON.parse($("json").value); } catch (e) { throw new Error("Term sheet JSON is not valid: " + e.message); }
+    const body = { termsheet: ts, settlement_date: $("settle").value }, v = Number($("value").value);
+    if (mode === "price") body.yield = v / 100; else body.clean_price = v;
+    const d = await post(body);
+    LAST = ts; render(d, ts); setupTime(ts, d); drawCurve(ts, d).catch(() => {});
+  } catch (e) { showError(e.message); }
+  finally { $("go").disabled = false; $("go").textContent = "Calculate"; }
 }
 
-function render(d) {
-  $("conv").textContent = `${d.conventions.day_count} · ${d.conventions.yield_convention} · ${d.conventions.calendar}`;
-  const m = [
-    ["Clean price", fmt(d.clean)], ["Dirty price", fmt(d.dirty)], ["Accrued (per 100)", fmt(d.accrued)],
-    ["Yield", fmt(d.yield * 100, 4) + " %"], ["Macaulay duration", fmt(d.risk.macaulay_duration, 3) + " y"],
-    ["Modified duration", fmt(d.risk.modified_duration, 3)], ["Convexity", fmt(d.risk.convexity, 2)],
-    ["DV01 (per 100)", fmt(d.risk.dv01, 5)], ["Settlement amount / bond", fmt(d.settlement_amount_per_bond, 2)],
-    ["Days accrued", d.accrued_interest.elapsed_days + (d.accrued_interest.ex_interest ? " (ex-interest)" : "")],
-  ];
-  $("metrics").innerHTML = m.map(([k, v]) => `<div class="metric"><b>${v}</b><span>${k}</span></div>`).join("");
-  $("flows").innerHTML = d.flows.map((f, i) =>
-    `<tr class="${i < d.first_buyer_flow ? "past" : ""}"><td>${i + 1}</td>
-     <td>${f.accrual_start} → ${f.accrual_end}${f.regular ? "" : " (stub)"}</td>
-     <td style="text-align:left">${f.payment_date}</td><td>${fmt(Number(f.rate) * 100, 3)}%</td>
-     <td>${fmt(f.coupon, 2)}</td><td>${fmt(f.principal, 2)}</td></tr>`).join("");
+function render(d, ts) {
+  const k = $("kpis").children, ai = d.accrued_interest;
+  k[0].querySelector("b").textContent = fmt(d.clean);
+  k[1].querySelector("b").textContent = fmt(d.yield * 100, 4) + " %";
+  k[2].querySelector("b").textContent = fmt(d.risk.modified_duration, 3);
+  k[3].querySelector("b").textContent = "₹" + fmt(d.settlement_amount_per_bond, 2);
+  $("kY").textContent = d.conventions.yield_convention;
+  $("conv").innerHTML = [d.conventions.day_count, d.conventions.calendar]
+    .map(c => `<span class="chip">${c}</span>`).join("") + (ai.ex_interest ? '<span class="chip warn">Ex-interest</span>' : "");
+  const rows = [["Clean price (per 100)", fmt(d.clean)], ["Accrued interest (per 100)", fmt(d.accrued)], ["Dirty price (per 100)", fmt(d.dirty)],
+    ["Days accrued", ai.elapsed_days], ["Convexity", fmt(d.risk.convexity, 2)], ["Yield elasticity", fmt(d.risk.yield_elasticity, 4)],
+    ["Settlement date", d.settlement_date]];
+  $("breakdown").innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
+  $("flows").innerHTML = d.flows.map((f, i) => `<tr class="${i < d.first_buyer_flow ? "past" : ""}"><td>${i + 1}</td>
+    <td>${f.accrual_start} → ${f.accrual_end}${f.regular ? "" : '<span class="badge">stub</span>'}</td><td>${f.payment_date}</td>
+    <td>${fmt(Number(f.rate) * 100, 3)}%</td><td>${fmt(f.coupon, 2)}</td><td>${fmt(f.principal, 2)}</td></tr>`).join("");
+  $("nflows").textContent = `${d.flows.length - d.first_buyer_flow} of ${d.flows.length} paid to buyer`;
+  const yrs = (new Date(ts.maturity_date) - new Date(d.settlement_date)) / 3.15576e10;
+  $("ttm").textContent = fmt(yrs, 2) + " y to maturity";
+  $("durBar").style.width = Math.min(100, d.risk.macaulay_duration / Math.max(yrs, 1e-9) * 100) + "%";
+  $("mac").textContent = fmt(d.risk.macaulay_duration, 3) + " y"; $("dv").textContent = fmt(d.risk.dv01, 5);
+  $("bpCost").textContent = "−₹" + fmt(Number(d.risk.dv01) * Number(ts.face_value || 100) / 100, 2);
+  const rest = d.flows.slice(d.first_buyer_flow), c = rest.reduce((a, f) => a + Number(f.coupon), 0), p = rest.reduce((a, f) => a + Number(f.principal), 0);
+  const tot = c + p || 1, R = 46, C = 2 * Math.PI * R, cl = c / tot * C;
+  $("donut").innerHTML = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="#2f6690" stroke-width="16"/>
+    <circle cx="60" cy="60" r="${R}" fill="none" stroke="#14b8a6" stroke-width="16" stroke-dasharray="${cl} ${C}" transform="rotate(-90 60 60)"/>
+    <text x="60" y="58" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#0b1324">₹${tot>=1e5?fmt(tot/1e5,2)+"L":fmt(tot,0)}</text><text x="60" y="74" text-anchor="middle">per bond</text>`;
+  $("donutLeg").innerHTML = `<div>${sw("#14b8a6")}Coupons <b class="num">${fmt(c, 2)}</b> · ${fmt(c / tot * 100, 1)}%</div>
+    <div>${sw("#2f6690")}Principal <b class="num">${fmt(p, 2)}</b> · ${fmt(p / tot * 100, 1)}%</div>
+    <div style="color:var(--mute)">${rest.length} payments left</div>`;
+  drawBars(d);
 }
+
+function drawBars(d) {
+  const W = 900, H = 200, L = 44, R = 12, T = 12, B = 28, fl = d.flows, n = fl.length;
+  const max = Math.max(...fl.map(f => Number(f.coupon) + Number(f.principal)), 1);
+  const bw = Math.max(2, Math.min(34, (W - L - R) / n - 4)), ih = H - T - B;
+  let s = '<g class="grid">';
+  for (let g = 0; g <= 4; g++) { const y = T + ih * g / 4; s += `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${fmt(max * (1 - g / 4), 0)}</text>`; }
+  s += `</g><line class="axis" x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}"/>`;
+  fl.forEach((f, i) => {
+    const x = L + (i + 0.5) * (W - L - R) / n - bw / 2, past = i < d.first_buyer_flow;
+    const hc = Number(f.coupon) / max * ih, hp = Number(f.principal) / max * ih;
+    s += `<g class="b" data-i="${i}" style="cursor:pointer"><rect x="${x - 2}" y="${T}" width="${bw + 4}" height="${ih}" fill="transparent"/>
+      <rect x="${x}" y="${H - B - hp}" width="${bw}" height="${hp}" fill="${past ? "#cbd5e1" : "#2f6690"}"/>
+      <rect x="${x}" y="${H - B - hp - hc}" width="${bw}" height="${Math.max(hc, 1)}" fill="${past ? "#e2e8f0" : "#14b8a6"}" rx="3"/></g>`;
+  });
+  const ticks = n <= 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1];
+  [...new Set(ticks)].forEach((i, j, a) => { s += `<text x="${L + (i + 0.5) * (W - L - R) / n}" y="${H - 8}" text-anchor="${j === 0 ? "start" : j === a.length - 1 ? "end" : "middle"}">${fl[i].payment_date}</text>`; });
+  $("bars").innerHTML = s;
+  $("bars").querySelectorAll(".b").forEach(g => { const f = fl[g.dataset.i];
+    g.onmousemove = e => showTip(e, `<b>${f.payment_date}</b><br>Coupon ${fmt(f.coupon, 2)}<br>Principal ${fmt(f.principal, 2)}`); g.onmouseleave = hideTip; });
+}
+
+let CV = null, LAST = null;
+async function drawCurve(ts, d) {
+  const y0 = d.yield, ys = Array.from({ length: 13 }, (_, i) => y0 + (i - 6) * 0.005).filter(y => y > -0.5);
+  const pts = (await Promise.all(ys.map(y => post({ termsheet: ts, settlement_date: d.settlement_date, yield: y })
+    .then(r => [y, Number(r.dirty)]).catch(() => null)))).filter(Boolean);
+  if (pts.length < 3) return;
+  const W = 560, H = 260, L = 50, R = 14, T = 14, B = 30, xs = pts.map(p => p[0]), ps = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), p0 = Math.min(...ps), p1 = Math.max(...ps);
+  const X = y => L + (y - x0) / (x1 - x0) * (W - L - R), Y = p => T + (p1 - p) / ((p1 - p0) || 1) * (H - T - B);
+  let s = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14b8a6" stop-opacity=".14"/><stop offset="1" stop-color="#14b8a6" stop-opacity=".14"/></linearGradient></defs><g class="grid">`;
+  for (let g = 0; g <= 4; g++) { const y = T + (H - T - B) * g / 4; s += `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${fmt(p1 - (p1 - p0) * g / 4, 1)}</text>`; }
+  s += `</g>`;
+  const line = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+  s += `<path d="${line} L${X(x1)} ${H - B} L${X(x0)} ${H - B} Z" fill="url(#ga)"/>`;
+  s += `<path d="${line}" fill="none" stroke="#14b8a6" stroke-width="3" stroke-linecap="round"/>`;
+  s += `<line x1="${X(y0)}" y1="${T}" x2="${X(y0)}" y2="${H - B}" stroke="#2f6690" stroke-dasharray="4 4" opacity=".6"/>`;
+  s += `<circle cx="${X(y0)}" cy="${Y(Number(d.dirty))}" r="8" fill="#2f6690" opacity=".18"/><circle cx="${X(y0)}" cy="${Y(Number(d.dirty))}" r="4.5" fill="#fff" stroke="#2f6690" stroke-width="2.5"/>`;
+  [x0, y0, x1].forEach((v, j) => { s += `<text x="${X(v)}" y="${H - 10}" text-anchor="${["start", "middle", "end"][j]}">${fmt(v * 100, 2)}%</text>`; });
+  pts.forEach(p => { s += `<circle class="hp" cx="${X(p[0])}" cy="${Y(p[1])}" r="9" fill="transparent" data-y="${p[0]}" data-p="${p[1]}" style="cursor:pointer"/>`; });
+  s += `<g id="mk"><line id="mkL" y1="${T}" y2="${H - B}" stroke="#0f766e" stroke-width="1.5"/><circle id="mkC" r="6.5" fill="#0f766e" stroke="#fff" stroke-width="2.5"/>
+    <rect id="mkB" width="118" height="40" rx="8" fill="#10221f"/><text id="mkT1" style="fill:#fff;font-size:12px;font-weight:600"></text><text id="mkT2" style="fill:#99f6e4;font-size:12px"></text></g>`;
+  $("curve").innerHTML = s; $("curve").classList.add("drag");
+  CV = { pts, X, Y, x0, x1, y0, H, T, B, W, R, L, d };
+  $("shock").value = 0; moveShock();
+  $("curve").querySelectorAll(".hp").forEach(c => { c.onmousemove = e => showTip(e, `Yield ${fmt(c.dataset.y * 100, 2)}%<br>Dirty ${fmt(c.dataset.p, 4)}`); c.onmouseleave = hideTip; });
+  const base = Number(d.dirty), want = [-200, -100, -50, 50, 100, 200];
+  $("scen").innerHTML = want.map(bp => { const q = pts.find(p => Math.abs((p[0] - y0) * 1e4 - bp) < 1); if (!q) return "";
+    const ch = (q[1] / base - 1) * 100;
+    return `<tr><td>${bp > 0 ? "+" : ""}${bp} bp</td><td>${fmt(q[0] * 100, 2)}%</td><td>${fmt(q[1], 2)}</td><td class="${ch >= 0 ? "pos" : "neg"}">${ch >= 0 ? "+" : ""}${fmt(ch, 2)}%</td></tr>`; }).join("");
+}
+function interp(y) { // quadratic through the 3 nearest sampled points
+  const p = CV.pts; let i = p.findIndex(q => q[0] >= y); if (i < 1) i = 1; if (i > p.length - 2) i = p.length - 2;
+  const [a, b, c] = [p[i - 1], p[i], p[i + 1]];
+  const la = (y - b[0]) * (y - c[0]) / ((a[0] - b[0]) * (a[0] - c[0])), lb = (y - a[0]) * (y - c[0]) / ((b[0] - a[0]) * (b[0] - c[0])), lc = (y - a[0]) * (y - b[0]) / ((c[0] - a[0]) * (c[0] - b[0]));
+  return a[1] * la + b[1] * lb + c[1] * lc;
+}
+function moveShock() {
+  if (!CV) return;
+  const bp = Number($("shock").value), y = Math.min(Math.max(CV.y0 + bp / 1e4, CV.x0), CV.x1), p = interp(y), d = CV.d, base = Number(d.dirty);
+  const x = CV.X(y), yy = CV.Y(p), bx = Math.min(Math.max(x - 59, CV.L), CV.W - CV.R - 118);
+  $("mkL").setAttribute("x1", x); $("mkL").setAttribute("x2", x); $("mkC").setAttribute("cx", x); $("mkC").setAttribute("cy", yy);
+  const by = yy - 54 < CV.T ? yy + 14 : yy - 54; $("mkB").setAttribute("x", bx); $("mkB").setAttribute("y", by);
+  $("mkT1").setAttribute("x", bx + 10); $("mkT1").setAttribute("y", by + 16); $("mkT1").textContent = `Yield ${fmt(y * 100, 2)}%`;
+  $("mkT2").setAttribute("x", bx + 10); $("mkT2").setAttribute("y", by + 31); $("mkT2").textContent = `Dirty ${fmt(p, 3)}`;
+  $("shockLbl").textContent = (bp > 0 ? "+" : "") + bp + " bp";
+  const dy = y - CV.y0, act = (p / base - 1) * 100, dur = -Number(d.risk.modified_duration) * dy * 100, cvx = 0.5 * Number(d.risk.convexity) * dy * dy * 100;
+  const face = Number(LAST?.face_value || 100), rupees = (p - base) / 100 * face;
+  $("curveInsight").innerHTML = bp === 0 ? `At today's yield the bond is worth <b>${fmt(base, 3)}</b> per 100. Duration says a 1% move shifts it by about <b>${fmt(d.risk.modified_duration, 2)}%</b>.`
+    : `A <b>${bp > 0 ? "+" : ""}${bp} bp</b> move takes the price to <b>${fmt(p, 3)}</b> (<b class="${act >= 0 ? "pos" : "neg"}">${act >= 0 ? "+" : ""}${fmt(act, 2)}%</b>, ${rupees >= 0 ? "+" : "−"}₹${fmt(Math.abs(rupees), 0)} per bond). Duration alone predicts ${fmt(dur, 2)}%; convexity adds <b>${fmt(cvx, 3)}%</b>, which is why the curve bows ${bp > 0 ? "and losses are smaller than gains" : "and gains beat losses"}.`;
+}
+$("shock").addEventListener("input", moveShock);
+(() => { const svg = $("curve"); let on = false;
+  const at = e => { if (!CV) return; const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * CV.W;
+    const y = CV.x0 + (vx - CV.L) / (CV.W - CV.L - CV.R) * (CV.x1 - CV.x0); $("shock").value = Math.round((y - CV.y0) * 1e4 / 5) * 5; moveShock(); };
+  svg.addEventListener("pointerdown", e => { on = true; svg.setPointerCapture(e.pointerId); at(e); });
+  svg.addEventListener("pointermove", e => on && at(e)); svg.addEventListener("pointerup", () => on = false); })();
+
+// settlement time travel
+let tTimer = null, TB = null;
+function setupTime(ts, d) {
+  const a = new Date(ts.issue_date), b = new Date(ts.maturity_date), n = Math.round((b - a) / 864e5) - 1;
+  TB = { a, ts, y: d.yield, n }; const s = $("tSlide"); s.max = n; s.value = Math.round((new Date(d.settlement_date) - a) / 864e5); timeTo(d);
+}
+const iso = (dt) => dt.toISOString().slice(0, 10);
+function timeTo(r) {
+  $("tLbl").textContent = new Date(r.settlement_date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  $("tClean").textContent = fmt(r.clean, 3); $("tAcc").textContent = fmt(r.accrued, 3); $("tDirty").textContent = fmt(r.dirty, 3); $("tDur").textContent = fmt(r.risk.modified_duration, 3);
+  const left = r.flows.length - r.first_buyer_flow, prem = Number(r.clean) - 100;
+  $("tInsight").innerHTML = `${left} payment${left === 1 ? "" : "s"} left. ${ai(r)} The clean price is <b>${fmt(Math.abs(prem), 3)}</b> ${prem >= 0 ? "above" : "below"} par and drifts toward 100 as maturity nears.`;
+  drawBars(r);
+}
+const ai = (r) => r.accrued_interest.ex_interest ? `Accrued interest is <b>negative (${fmt(r.accrued, 3)})</b>: settlement falls in the ex-interest window, so the seller keeps the next coupon and the buyer is compensated.` : `Accrued interest is <b>${fmt(r.accrued, 3)}</b> after ${r.accrued_interest.elapsed_days} days.`;
+$("tSlide").addEventListener("input", () => {
+  if (!TB) return; const dt = new Date(TB.a.getTime() + Number($("tSlide").value) * 864e5); $("tLbl").textContent = dt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  clearTimeout(tTimer); tTimer = setTimeout(() => post({ termsheet: TB.ts, settlement_date: iso(dt), yield: TB.y }).then(timeTo).catch(() => {}), 60);
+});
 $("go").addEventListener("click", calculate);
+calculate();
 </script>
 </body>
 </html>
