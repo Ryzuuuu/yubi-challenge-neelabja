@@ -105,7 +105,7 @@ function showError(msg) {
 /* ---------- 4. Panels ---------- */
 function countUp(el, to, dec, pre = "", suf = "") {
   const from = num(el.dataset.v ?? to), t0 = performance.now(); el.dataset.v = to;
-  const step = (t) => { const k = Math.min(1, (t - t0) / 450), e = 1 - (1 - k) ** 3;
+  const step = (t) => { const k = Math.min(1, (t - t0) / 200), e = 1 - (1 - k) ** 3;
     el.textContent = pre + fmt(from + (to - from) * e, dec) + suf; if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
@@ -247,6 +247,7 @@ function priceAt(y) {
        + c[1] * ((y - a[0]) * (y - b[0])) / ((c[0] - a[0]) * (c[0] - b[0]));
 }
 
+let shockTimer = null;
 // Rate slider: move the marker and explain the move as duration + convexity.
 function moveShock() {
   if (!curve) return;
@@ -258,6 +259,10 @@ function moveShock() {
   set("mkT1", { x: bx + 10, y: by + 16 }); set("mkT2", { x: bx + 10, y: by + 31 });
   $("mkT1").textContent = `Yield ${fmt(y * 100, 2)}%`; $("mkT2").textContent = `Dirty ${fmt(p, 3)}`;
   $("shockLbl").textContent = (bp > 0 ? "+" : "") + bp + " bp";
+  // Re-price at the shocked yield so the KPI cards, breakdown and schedule all follow the slider.
+  clearTimeout(shockTimer);
+  shockTimer = setTimeout(() => priceApi({ termsheet: state.ts, settlement_date: d.settlement_date, yield: y })
+    .then((r) => renderPanels(r, state.ts)).catch(() => {}), 60);
 
   const dy = y - curve.y0, actual = (p / base - 1) * 100;
   const byDuration = -num(d.risk.modified_duration) * dy * 100;          // first-order estimate
@@ -287,6 +292,7 @@ function showTime(r) {
     : `Accrued interest is <b>${fmt(r.accrued, 3)}</b> after ${ai.elapsed_days} days.`;
   $("tInsight").innerHTML = `${left} payment${left === 1 ? "" : "s"} left. ${accrued} The clean price is <b>${fmt(Math.abs(prem), 3)}</b> ${prem >= 0 ? "above" : "below"} par and drifts toward 100 as maturity nears.`;
   drawBars(r);
+  renderPanels(r, state.ts);
 }
 function onTimeSlide() {
   if (!state.ts) return;
@@ -299,7 +305,7 @@ function onTimeSlide() {
 
 /* ---------- 7. Wiring ---------- */
 let liveTimer = null;
-const recalcSoon = () => { clearTimeout(liveTimer); liveTimer = setTimeout(calculate, 350); };
+const recalcSoon = () => { clearTimeout(liveTimer); liveTimer = setTimeout(calculate, 120); };
 
 FIELDS.forEach((id) => $(id).addEventListener("input", () => { syncJson(); recalcSoon(); }));
 ["settle", "value"].forEach((id) => $(id).addEventListener("input", recalcSoon));
