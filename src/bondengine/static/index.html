@@ -97,6 +97,16 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .readout span{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600}
 .readout b{font:600 18px "Fraunces",Georgia,serif;font-variant-numeric:tabular-nums lining-nums}
 svg.drag{cursor:ew-resize;touch-action:none}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 14px}
+.presets button{font:600 12px Inter,system-ui,sans-serif;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--ink2);cursor:pointer;transition:.15s}
+.presets button:hover{border-color:var(--brand2);color:var(--brand)}.presets button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.ghost{font:600 12px Inter,system-ui,sans-serif;padding:6px 11px;border-radius:9px;border:1px solid var(--line);background:var(--field);color:var(--ink2);cursor:pointer}
+.ghost:hover{border-color:var(--brand2);color:var(--brand)}
+:focus-visible{outline:3px solid rgba(20,184,166,.45);outline-offset:2px}
+.kpi .delta{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}
+.delta.pos{background:#e3f5ec;color:var(--green)}.delta.neg{background:var(--redSoft);color:var(--red)}
+.busy .card:not(aside){opacity:.55;transition:opacity .2s}
+.kbd{font:500 11px "JetBrains Mono",monospace;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:var(--field);color:var(--mute)}
 footer{max-width:1320px;margin:auto;padding:0 24px 30px;color:var(--mute);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 @media(max-width:1100px){main{grid-template-columns:1fr}aside{position:static}.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}.tag{display:none}}
 </style>
@@ -112,6 +122,9 @@ footer{max-width:1320px;margin:auto;padding:0 24px 30px;color:var(--mute);font-s
 <main>
 <aside class="card pad">
   <div class="h"><div><span class="eyebrow">Input</span><h2>Term sheet</h2></div><span class="chip">Live</span></div>
+  <div class="presets" id="presets">
+    <button type="button" class="on" data-p="ncd">5Y NCD</button><button type="button" data-p="gsec">10Y G-Sec</button>
+    <button type="button" data-p="tbill">364D T-bill</button><button type="button" data-p="ust">US 10Y</button></div>
   <div class="field"><label for="market">Market convention</label>
     <select id="market">
       <option value="INR_CORPORATE">India corporate bond / NCD (SEBI Actual/Actual)</option>
@@ -137,12 +150,13 @@ footer{max-width:1320px;margin:auto;padding:0 24px 30px;color:var(--mute);font-s
   <div class="field"><label id="valueLabel" for="value">Yield (% p.a.)</label><input id="value" type="number" step="0.0001" value="7.10"></div>
   <details><summary>Advanced: edit the full term sheet (JSON)</summary><textarea id="json" spellcheck="false"></textarea></details>
   <button id="go" class="go" type="button">Calculate</button>
+  <div class="mini" style="margin-top:10px;justify-content:center"><span>Updates live as you type · <span class="kbd">Enter</span> to recalculate</span></div>
   <div id="error" class="err"></div>
 </aside>
 
 <section class="content">
   <div class="kpis" id="kpis">
-    <div class="card kpi k1"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6"/></svg></div><span>Clean price</span><b class="num">—</b><small>per 100 face</small></div>
+    <div class="card kpi k1"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6"/></svg></div><span>Clean price</span><b class="num">—</b><small>per 100 face<span class="delta" id="dPar"></span></small></div>
     <div class="card kpi k2"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></svg></div><span>Yield to maturity</span><b class="num">—</b><small id="kY">annualised</small></div>
     <div class="card kpi k3"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></div><span>Modified duration</span><b class="num">—</b><small>% price move per 1% yield</small></div>
     <div class="card kpi k4"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg></div><span>Settlement amount</span><b class="num">—</b><small>per bond</small></div>
@@ -193,7 +207,7 @@ footer{max-width:1320px;margin:auto;padding:0 24px 30px;color:var(--mute);font-s
   </div>
 
   <div class="card pad fade">
-    <div class="h"><div><span class="eyebrow">Detail</span><h2>Cash-flow schedule</h2></div><span class="chip" id="nflows">—</span></div>
+    <div class="h"><div><span class="eyebrow">Detail</span><h2>Cash-flow schedule</h2></div><div style="display:flex;gap:8px;align-items:center"><span class="chip" id="nflows">—</span><button class="ghost" id="csv" type="button">Export CSV</button></div></div>
     <div class="tablewrap"><table class="flows num"><thead><tr><th>#</th><th>Accrual period</th><th>Payment date</th><th>Rate</th><th>Coupon</th><th>Principal</th></tr></thead><tbody id="flows"></tbody></table></div>
   </div>
 </section>
@@ -237,7 +251,7 @@ async function post(body) {
 const showError = (m) => { $("error").textContent = m; $("error").style.display = m ? "block" : "none"; };
 
 async function calculate() {
-  showError(""); $("go").disabled = true; $("go").textContent = "Calculating…";
+  showError(""); $("go").disabled = true; $("go").textContent = "Calculating…"; document.body.classList.add("busy");
   try {
     let ts; try { ts = JSON.parse($("json").value); } catch (e) { throw new Error("Term sheet JSON is not valid: " + e.message); }
     const body = { termsheet: ts, settlement_date: $("settle").value }, v = Number($("value").value);
@@ -245,15 +259,15 @@ async function calculate() {
     const d = await post(body);
     LAST = ts; render(d, ts); setupTime(ts, d); drawCurve(ts, d).catch(() => {});
   } catch (e) { showError(e.message); }
-  finally { $("go").disabled = false; $("go").textContent = "Calculate"; }
+  finally { $("go").disabled = false; $("go").textContent = "Calculate"; document.body.classList.remove("busy"); }
 }
 
 function render(d, ts) {
   const k = $("kpis").children, ai = d.accrued_interest;
-  k[0].querySelector("b").textContent = fmt(d.clean);
-  k[1].querySelector("b").textContent = fmt(d.yield * 100, 4) + " %";
-  k[2].querySelector("b").textContent = fmt(d.risk.modified_duration, 3);
-  k[3].querySelector("b").textContent = "₹" + fmt(d.settlement_amount_per_bond, 2);
+  window.LASTD = d;
+  countUp(k[0].querySelector("b"), Number(d.clean), 4); countUp(k[1].querySelector("b"), d.yield * 100, 4, "", " %");
+  countUp(k[2].querySelector("b"), Number(d.risk.modified_duration), 3); countUp(k[3].querySelector("b"), Number(d.settlement_amount_per_bond), 2, "₹");
+  const prem = Number(d.clean) - 100; $("dPar").className = "delta " + (prem >= 0 ? "pos" : "neg"); $("dPar").textContent = (prem >= 0 ? "▲ " : "▼ ") + fmt(Math.abs(prem), 2) + (prem >= 0 ? " premium" : " discount");
   $("kY").textContent = d.conventions.yield_convention;
   $("conv").innerHTML = [d.conventions.day_count, d.conventions.calendar]
     .map(c => `<span class="chip">${c}</span>`).join("") + (ai.ex_interest ? '<span class="chip warn">Ex-interest</span>' : "");
@@ -378,6 +392,22 @@ $("tSlide").addEventListener("input", () => {
   if (!TB) return; const dt = new Date(TB.a.getTime() + Number($("tSlide").value) * 864e5); $("tLbl").textContent = dt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   clearTimeout(tTimer); tTimer = setTimeout(() => post({ termsheet: TB.ts, settlement_date: iso(dt), yield: TB.y }).then(timeTo).catch(() => {}), 60);
 });
+const PRESETS = {
+  ncd: { market: "INR_CORPORATE", issue: "2024-03-15", maturity: "2029-03-15", coupon: "7.95", frequency: "2", face: "100000", y: "7.10" },
+  gsec: { market: "INR_GSEC", issue: "2024-08-14", maturity: "2034-08-14", coupon: "7.18", frequency: "2", face: "100", y: "6.85" },
+  tbill: { market: "INR_TBILL", issue: "2026-10-01", maturity: "2027-09-30", coupon: "0", frequency: "0", face: "100", y: "5.75" },
+  ust: { market: "US_TREASURY", issue: "2025-11-15", maturity: "2035-11-15", coupon: "4.25", frequency: "2", face: "1000", y: "4.30" } };
+$("presets").addEventListener("click", e => { const k = e.target.dataset.p; if (!k) return; const P = PRESETS[k];
+  ["market","issue","maturity","coupon","frequency","face"].forEach(id => $(id).value = P[id]); setMode("price"); $("value").value = P.y;
+  [...$("presets").children].forEach(b => b.classList.toggle("on", b === e.target)); syncJson(); calculate(); });
+let live = null; const relive = () => { clearTimeout(live); live = setTimeout(calculate, 350); };
+["market","issue","maturity","coupon","frequency","face","settle","value"].forEach(id => $(id).addEventListener("input", () => { if (id !== "settle" && id !== "value") syncJson(); relive(); }));
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") { e.preventDefault(); calculate(); } });
+$("csv").onclick = () => { if (!window.LASTD) return; const rows = [["#","accrual_start","accrual_end","payment_date","rate","coupon","principal"],
+  ...LASTD.flows.map((f, i) => [i + 1, f.accrual_start, f.accrual_end, f.payment_date, f.rate, f.coupon, f.principal])];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join(String.fromCharCode(10))], { type: "text/csv" })); a.download = "tenor-cashflows.csv"; a.click(); };
+function countUp(el, to, dec, pre = "", suf = "") { const from = Number(el.dataset.v || to), t0 = performance.now(); el.dataset.v = to;
+  const step = t => { const k = Math.min(1, (t - t0) / 450), e = 1 - Math.pow(1 - k, 3); el.textContent = pre + fmt(from + (to - from) * e, dec) + suf; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 $("go").addEventListener("click", calculate);
 calculate();
 </script>
